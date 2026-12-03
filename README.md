@@ -4,6 +4,15 @@ Red Devil Tactical Lab adalah aplikasi berbasis console untuk membantu pengguna 
 
 Pengguna memilih pemain secara manual. Aplikasi tidak memprediksi hasil pertandingan atau menentukan starting eleven secara otomatis.
 
+## Anggota Kelompok
+
+| Nama | NRP |
+|---|---|
+| Arrivo Arsa Mevano | 5026231072 |
+| Widy Pajud Paulang | 5026251044 |
+| Zaki Rizal Ramadhan | 5026231070 |
+| Alfan Ghofari P F | 5026231028 |
+
 ## Status Proyek
 
 Proyek masih dalam pengembangan. Alur console dan algoritma utama sudah tersedia untuk pengujian dengan data sintetis. Integrasi data pemain asli, kelengkapan metrik, dan izin penggunaan sumber masih perlu diselesaikan.
