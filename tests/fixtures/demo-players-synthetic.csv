@@ -1,0 +1,24 @@
+id,name,position,minutes,saves,cleanSheets,punches,tacklesWon,interceptions,crossesCompleted,keyPasses,successfulTakeOns,aerialDuelsWon,clearances,accuratePasses,ballRecoveries,assists,goals,shotsOnTarget,xG
+100,Synthetic GK Low,GK,900,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+101,Synthetic GK High,GK,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+110,Synthetic LB Low,LB,900,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+111,Synthetic LB High,LB,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+120,Synthetic RB Low,RB,900,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+121,Synthetic RB High,RB,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+130,Synthetic CB Low,CB,900,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+131,Synthetic CB High A,CB,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+132,Synthetic CB High B,CB,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+140,Synthetic DM Low,DM,900,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+141,Synthetic DM High A,DM,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+142,Synthetic DM High B,DM,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+150,Synthetic CM Low,CM,900,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+151,Synthetic CM High A,CM,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+152,Synthetic CM High B,CM,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+160,Synthetic LW Low,LW,900,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+161,Synthetic LW High,LW,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+170,Synthetic ST Low,ST,900,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+171,Synthetic ST High,ST,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+180,Synthetic RW Low,RW,900,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+181,Synthetic RW High,RW,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90
+190,Synthetic CAM Low,CAM,900,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+191,Synthetic CAM High,CAM,900,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90

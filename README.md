@@ -15,7 +15,7 @@ Pengguna memilih pemain secara manual. Aplikasi tidak memprediksi hasil pertandi
 
 ## Status Proyek
 
-Proyek masih dalam pengembangan. Alur console dan algoritma utama sudah tersedia untuk pengujian dengan data sintetis. Integrasi data pemain asli, kelengkapan metrik, dan izin penggunaan sumber masih perlu diselesaikan.
+Proyek masih dalam pengembangan. Alur console dan algoritma utama sudah diuji menggunakan data sintetis dan snapshot pemain asli. Kelengkapan metrik dan izin penggunaan sumber masih perlu diperiksa.
 
 ## Fitur
 
@@ -23,6 +23,7 @@ Proyek masih dalam pengembangan. Alur console dan algoritma utama sudah tersedia
 - Menampilkan kandidat sesuai posisi dan batas menit bermain yang digunakan aplikasi.
 - Mengurutkan kandidat dengan Role Score (RS), lalu membiarkan pengguna memilih pemain.
 - Mencegah pemain yang sama dipilih untuk lebih dari satu slot.
+- Membatasi pilihan ke skuad aktif dan menampilkan posisi utama serta alternatif yang didukung.
 - Menampilkan estimasi kompatibilitas antarposisi dan analisis Graph untuk starting eleven.
 - Membaca data pemain dari CSV lokal.
 
@@ -47,7 +48,7 @@ Jika metrik yang diperlukan tidak tersedia, aplikasi menampilkan **RS unavailabl
 | [Fantasy Premier League](https://fantasy.premierleague.com/) | Referensi data pemain dan statistik FPL. |
 | [PL Catalogue — 2026/27](https://github.com/oladeeayo/pl-catalogue/tree/main/data/2026-27) | Kandidat CSV multi-sumber yang dapat dibaca melalui adapter lokal. |
 
-Target data adalah Manchester United musim Premier League 2026/27. Dataset pemain asli belum disertakan dalam repositori. PL Catalogue menyatakan penggunaan nonkomersial dengan atribusi, tetapi hak penyedia data asal tetap berlaku; izin penggunaan untuk proyek ini masih perlu diverifikasi.
+File statistik lokal berisi 34 entri Manchester United dari snapshot PL Catalogue. Aplikasi membacanya bersama daftar pendamping berisi 30 profil skuad aktif per 5 Desember 2026, berikut posisi yang bisa diisi. Rincian sumber dan tanggal tercantum di [`data/README.md`](data/README.md). PL Catalogue menyatakan penggunaan nonkomersial dengan atribusi, tetapi hak penyedia data asal tetap berlaku; izin penggunaan dan distribusi untuk proyek ini masih perlu diverifikasi sebelum data dibagikan.
 
 ## Teknologi
 
@@ -59,45 +60,62 @@ Target data adalah Manchester United musim Premier League 2026/27. Dataset pemai
 
 ## Menjalankan Aplikasi
 
-Pastikan JDK tersedia, lalu jalankan perintah berikut dari folder proyek:
+Cara tercepat, dari folder proyek:
+
+```bash
+./run.sh
+```
+
+Script memakai snapshot pemain asli di `data/` secara otomatis. Untuk file lain:
+
+```bash
+./run.sh --catalogue path/ke/players.csv
+```
+
+Alternatif tanpa script:
+
+```bash
+java src/Main.java --catalogue data/man-utd-pl-catalogue-2026-27-2026-12-02.csv
+```
+
+Atau compile dulu:
 
 ```bash
 mkdir -p build
 javac -d build src/*.java
+java -cp build Main --catalogue data/man-utd-pl-catalogue-2026-27-2026-12-02.csv
 ```
 
-Untuk mencoba aplikasi dengan data uji sintetis:
+Pastikan JDK tersedia (`java -version` dan `javac -version`). Aplikasi tidak memverifikasi asal, musim, tanggal pengambilan, atau izin penggunaan file secara otomatis. Tidak semua metrik yang dibutuhkan Role Score tersedia melalui adapter katalog.
+
+Di menu utama, pilih `1` untuk menyusun Starting XI, `2` untuk membuka tabel pemain, atau `6` lalu masukkan ID untuk melihat detail statistik per pemain. Menu `5` menjelaskan data dan skor. Pada daftar kandidat, ketik ID seperti `412` atau `#412`. Gunakan `A` saat ditawarkan untuk menampilkan semua kandidat, atau `L` saat kandidat kurang untuk menurunkan batas menit pada slot tersebut. Opsi `4` hanya muncul pada katalog tanpa daftar skuad pendamping, untuk meninjau posisi tambahan per pemain.
+
+Untuk data uji sintetis:
 
 ```bash
-java -cp build Main tests/fixtures/demo-players-synthetic.csv
+./run.sh tests/fixtures/demo-players-synthetic.csv
 ```
 
-Untuk memakai CSV lokal dalam format PL Catalogue:
+Demo sintetis otomatis:
 
 ```bash
-java -cp build Main --catalogue /path/ke/players.csv
-```
-
-Aplikasi tidak memverifikasi asal, musim, tanggal pengambilan, atau izin penggunaan file secara otomatis. Tidak semua metrik yang dibutuhkan Role Score tersedia melalui adapter katalog.
-
-Untuk menjalankan demo sintetis yang sudah disiapkan:
-
-```bash
-java -cp build Main tests/fixtures/demo-players-synthetic.csv < tests/fixtures/formation-433-input.txt
-java -cp build Main tests/fixtures/demo-players-synthetic.csv < tests/fixtures/formation-4231-input.txt
+./run.sh tests/fixtures/demo-players-synthetic.csv < tests/fixtures/formation-433-input.txt
+./run.sh tests/fixtures/demo-players-synthetic.csv < tests/fixtures/formation-4231-input.txt
 ```
 
 ## Pengujian
 
 ```bash
 javac -d build src/*.java tests/*Test.java
-for file in tests/*Test.java; do
-    test_name=$(basename "$file" .java)
-    java -ea -cp build "$test_name" || break
-done
+(
+    for file in tests/*Test.java; do
+        test_name=$(basename "$file" .java)
+        java -ea -cp build "$test_name" || exit 1
+    done
+)
 ```
 
-Jalankan juga `./init.sh` untuk memeriksa lingkungan dan kompilasi. Pemeriksaan tersebut tidak menggantikan pengujian perilaku aplikasi.
+`./init.sh` opsional untuk memeriksa Java dan kompilasi `src/`. Pemeriksaan tersebut tidak menggantikan pengujian perilaku aplikasi.
 
 ## Batasan Model
 

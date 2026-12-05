@@ -1,0 +1,6 @@
+player_id,first_name,second_name,team,season_minutes,position_detail,position_tm,season_goals,season_xg,season_saves,season_clean_sheets,provider_note
+101,"Andre, ""The Wall""",Onana,Man Utd,900,GK,Goalkeeper,0,0.0,23,3,not numeric
+102,Alejandro,Garnacho,Man Utd,1250,Unmapped Role,Forward,,5.25,,0,ignored
+103,Blank,Position,Man Utd,0,,Forward,,,,,
+bad,Other,Club,Arsenal,10,ST,Forward,not-a-number,x,2,1,ignored
+104,Whitespace,Team,"Man Utd ",10,ST,Forward,0,0,0,0,ignored
