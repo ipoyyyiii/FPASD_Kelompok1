@@ -79,8 +79,8 @@ public final class CataloguePositionReviewTest {
         try {
             List<Player> originalPlayers = PlayerCsv.loadCatalogue(file);
             assert originalPlayers.size() == 13;
-            String input = "4\ny\nn\n1\n1\n"
-                    + "201\n202\n205\n204\n206\n207\n208\n209\n210\n203\n211\n3\n";
+            String input = "5\ny\nn\n1\n1\n"
+                    + "201\n202\n205\n204\n206\n207\n208\n209\n210\n203\n211\n0\n";
             String output = run(input, originalPlayers);
 
             assert output.contains("#203 Synthetic Alternative Forward");
@@ -96,10 +96,10 @@ public final class CataloguePositionReviewTest {
             assert output.contains("declined for #204");
             assert output.contains("Formation: 4-3-3");
             assert output.contains("Starting XI complete: 11 distinct players");
-            assert output.contains("#203 Synthetic Alternative Forward (LB+ST*, 900 minutes)");
-            assert output.contains("ST -> #203 Synthetic Alternative Forward (LB+ST*), RS 50.0");
+            assert squash(output).contains("#203 Synthetic Alternative Forward LB+ST* 900 RS");
+            assert squash(output).contains(" ST #203 Synthetic Alternative Forward LB+ST* RS 50.0");
             assert output.contains("* = optional position, accepted for this session (unverified)");
-            assert output.contains("RCB -> #204 Synthetic Declined Fullback (CB), RS unavailable");
+            assert squash(output).contains(" RCB #204 Synthetic Declined Fullback CB RS unavailable");
             assert !output.contains("CB+RB*");
             assertDistinctXI(output);
 
@@ -117,7 +117,7 @@ public final class CataloguePositionReviewTest {
     private static void blankConfirmationDeclinesByDefault() throws IOException {
         List<Player> players = load(header()
                 + row(401, "Synthetic", "Optional", 900, "Left-Back", "Centre-Forward", "", "", "", ""));
-        String output = run("4\n\n3\n", players);
+        String output = run("5\n\n0\n", players);
 
         assert output.contains("Add mapped ST to #401 Synthetic Optional? [y/N]:");
         assert output.contains("declined by default");
@@ -129,7 +129,7 @@ public final class CataloguePositionReviewTest {
     private static void reviewEofDoesNotInferConsent() throws IOException {
         List<Player> players = load(header()
                 + row(501, "Synthetic", "EOF", 900, "Left-Back", "Centre-Forward", "", "", "", ""));
-        String output = run("4\n", players);
+        String output = run("5\n", players);
 
         assert output.contains("End of input. Review stopped; no confirmation was inferred.");
         assert output.contains("End of input. Exiting.");
@@ -144,14 +144,14 @@ public final class CataloguePositionReviewTest {
         try {
             List<Player> players = PlayerCsv.loadCatalogue(file);
             assert !players.get(0).positionTmColumnPresent();
-            String output = run("3\n", players);
+            String output = run("0\n", players);
             assert output.contains("Main menu");
-            assert !output.contains("4. Review optional player positions");
+            assert !output.contains("5. Review optional player positions");
             assert players.get(0).positions().equals(List.of("LB"));
 
-            String cliOutput = invokeMain(new String[] {"--catalogue", file.toString()}, "5\n3\n");
+            String cliOutput = invokeMain(new String[] {"--catalogue", file.toString()}, "4\n\n0\n");
             assert cliOutput.contains("No position_tm labels are available for review in the loaded player list.");
-            assert !cliOutput.contains("4. Review optional player positions");
+            assert !cliOutput.contains("5. Review optional player positions");
         } finally {
             Files.deleteIfExists(file);
         }
@@ -165,7 +165,7 @@ public final class CataloguePositionReviewTest {
             List<Player> players = PlayerCsv.loadCatalogue(file);
             assert players.isEmpty();
 
-            String output = invokeMain(new String[] {"--catalogue", file.toString()}, "5\n3\n");
+            String output = invokeMain(new String[] {"--catalogue", file.toString()}, "4\n\n0\n");
             assert output.contains("No position_tm labels are available for review in the loaded player list.");
             assert !output.contains("position_tm is not used because the optional column is absent");
         } finally {
@@ -178,12 +178,12 @@ public final class CataloguePositionReviewTest {
                 + row(901, "Synthetic", "Defensive", 232, "Defensive Midfield", "", "", "", "", "")
                 + row(902, "Synthetic", "Flexible", 330, "Central Midfield", "Defensive Midfield", "", "", "", "")
                 + row(903, "Synthetic", "Without Minutes", 0, "Defensive Midfield", "", "", "", "", ""));
-        String output = run("1\n2\nM\n3\n", players);
+        String output = run("1\n2\nM\n0\n", players);
         String hint = "4-2-3-1 needs two different defensive midfielders";
         assert output.contains(hint);
         assert output.indexOf(hint) < output.indexOf("Pick 1/11");
-        assert output.contains("option 4 to review #902 Synthetic Flexible as an optional DM");
-        assert !run("4\ny\n1\n2\nM\n3\n", players).contains(hint);
+        assert output.contains("option 5 to review #902 Synthetic Flexible as an optional DM");
+        assert !run("5\ny\n1\n2\nM\n0\n", players).contains(hint);
     }
 
     private static void preservesScoringDataAndLowMinuteRulesWhenCopyingPosition() throws IOException {
@@ -298,21 +298,42 @@ public final class CataloguePositionReviewTest {
     }
 
     private static void assertDistinctXI(String output) {
-        java.util.Set<Integer> ids = new java.util.HashSet<>();
-        int rows = 0;
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        List<String[]> rows = selectedRows(output);
+        for (String[] row : rows) {
+            ids.add(row[1]);
+        }
+        assert rows.size() == 11 : "expected 11 XI rows, found " + rows.size();
+        assert ids.size() == 11 : "expected 11 unique XI players, found " + ids;
+    }
+
+    private static String squash(String text) {
+        return text.replaceAll(" {2,}", " ");
+    }
+
+    /** Rows of the first "Selected XI" table as {slot, playerId, roleScoreText}. */
+    private static List<String[]> selectedRows(String output) {
+        List<String[]> rows = new java.util.ArrayList<>();
+        boolean inTable = false;
         for (String line : output.split("\\R")) {
-            int marker = line.indexOf(" -> #");
-            if (marker < 0) {
+            if (line.contains(" Selected XI ")) {
+                inTable = true;
                 continue;
             }
-            int idStart = marker + " -> #".length();
-            int idEnd = line.indexOf(' ', idStart);
-            assert idEnd > idStart : line;
-            ids.add(Integer.parseInt(line.substring(idStart, idEnd)));
-            rows++;
+            if (!inTable) {
+                continue;
+            }
+            if (line.trim().startsWith("Average RS")) {
+                break;
+            }
+            String[] tokens = line.trim().split(" +");
+            if (tokens.length < 2 || !tokens[1].startsWith("#")) {
+                continue;
+            }
+            String score = line.substring(line.indexOf("RS ") + 3).trim().split(" ")[0];
+            rows.add(new String[] {tokens[0], tokens[1].substring(1), score});
         }
-        assert rows == 11 : "expected 11 XI rows, found " + rows;
-        assert ids.size() == 11 : "expected 11 unique XI players, found " + ids;
+        return rows;
     }
 
     private static int count(String text, String marker) {

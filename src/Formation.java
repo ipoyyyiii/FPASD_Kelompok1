@@ -27,7 +27,9 @@ public final class Formation {
                     pair("RB", "RW"), pair("LCB", "DM"), pair("RCB", "DM"),
                     pair("DM", "LCM"), pair("DM", "RCM"), pair("LCM", "LW"),
                     pair("LCM", "ST"), pair("RCM", "ST"), pair("RCM", "RW"),
-                    pair("LW", "ST"), pair("ST", "RW")));
+                    pair("LW", "ST"), pair("ST", "RW")),
+            List.of(List.of("LW", "ST", "RW"), List.of("LCM", "RCM"), List.of("DM"),
+                    List.of("LB", "LCB", "RCB", "RB"), List.of("GK")));
     private static final Formation FOUR_TWO_THREE_ONE = new Formation(
             List.of("GK", "LB", "LCB", "RCB", "RB", "DM1", "DM2", "LW", "CAM", "RW", "ST"),
             Set.of(pair("GK", "LCB"), pair("GK", "RCB"), pair("LB", "LCB"),
@@ -36,14 +38,18 @@ public final class Formation {
                     pair("RCB", "DM1"), pair("RCB", "DM2"), pair("DM1", "DM2"),
                     pair("DM1", "CAM"), pair("DM2", "CAM"), pair("LW", "CAM"),
                     pair("CAM", "RW"), pair("CAM", "ST"), pair("LW", "ST"),
-                    pair("RW", "ST")));
+                    pair("RW", "ST")),
+            List.of(List.of("ST"), List.of("LW", "CAM", "RW"), List.of("DM1", "DM2"),
+                    List.of("LB", "LCB", "RCB", "RB"), List.of("GK")));
 
     private final List<String> slots;
     private final Set<String> adjacentPairs;
+    private final List<List<String>> pitchRows;
 
-    private Formation(List<String> slots, Set<String> adjacentPairs) {
+    private Formation(List<String> slots, Set<String> adjacentPairs, List<List<String>> pitchRows) {
         this.slots = List.copyOf(slots);
         this.adjacentPairs = Set.copyOf(adjacentPairs);
+        this.pitchRows = pitchRows.stream().map(List::copyOf).toList();
     }
 
     public static Formation of(String name) {
@@ -58,6 +64,19 @@ public final class Formation {
 
     public List<String> slots() {
         return slots;
+    }
+
+    /** Slots grouped by pitch line, attack first, each line ordered left to right. */
+    public List<List<String>> pitchRows() {
+        return pitchRows;
+    }
+
+    /** Position tags that may fill the slot, sorted for display. */
+    public List<String> allowedPositions(String slot) {
+        if (slot == null || !slots.contains(slot)) {
+            throw new IllegalArgumentException("Unknown slot: " + slot);
+        }
+        return ALLOWED_POSITIONS.get(slot).stream().sorted().toList();
     }
 
     public boolean eligible(Player player, String slot) {

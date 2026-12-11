@@ -7,7 +7,21 @@ public class StartingXITest {
         emptyXIAndSelectedResultsAreSnapshots();
         rejectsOccupiedInvalidAndDuplicateAssignmentsWithoutMutation();
         completesAtElevenDistinctPlayers();
+        removeFreesTheSlotAndThePlayer();
         System.out.println("StartingXITest PASS");
+    }
+
+    private static void removeFreesTheSlotAndThePlayer() {
+        StartingXI xi = new StartingXI(Formation.of("4-3-3"));
+        Player first = player(1);
+        assert xi.assign("GK", first);
+
+        assert xi.remove("GK").orElseThrow() == first;
+        assert xi.get("GK").isEmpty();
+        assert xi.remove("GK").isEmpty();
+        assert xi.remove(null).isEmpty();
+        assert xi.remove("CAM").isEmpty() : "CAM is not a 4-3-3 slot";
+        assert xi.assign("LB", first) : "A removed player can be selected again";
     }
 
     private static void treatsNullAsInvalidSlotWithoutThrowing() {

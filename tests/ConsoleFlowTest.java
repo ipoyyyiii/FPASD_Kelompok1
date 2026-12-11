@@ -34,12 +34,75 @@ public class ConsoleFlowTest {
         rejectsMixedScoringProfilesBeforeStartingConsoleFlow();
         canReturnToTheMainMenuBeforeCompletingADraft();
         exitsCleanlyWhenInputStartsAtEof();
+        undoesThePreviousPickAndFreesThePlayer();
+        explainsWhyATypedIdCannotFillTheSlot();
+        drawsThePitchWithTheCurrentSlotAndSelections();
+        pausesAfterViewsAndUsesZeroToExit();
         System.out.println("ConsoleFlowTest PASS");
     }
 
+    private static void undoesThePreviousPickAndFreesThePlayer() {
+        List<Player> players = syntheticPlayers();
+        int goalkeeper = idAt(players, "GK", 3);
+        int leftBack = idAt(players, "LWB", 2);
+        int otherLeftBack = idAt(players, "LWB", 1);
+        String output = run("1\n1\n" + goalkeeper + "\n" + leftBack + "\nB\n"
+                + otherLeftBack + "\nM\n0\n", players);
+
+        assert !output.substring(0, output.indexOf("Pick 2/11"))
+                .contains("B (undo last pick)") : "The first pick has nothing to undo";
+        assert output.contains("Undid the LB pick (Synthetic LWB 3). Choose LB again.");
+        int retry = output.lastIndexOf("Pick 2/11");
+        assert retry > output.indexOf("Undid the LB pick");
+        assert output.substring(retry).contains("#" + leftBack + " Synthetic LWB 3")
+                : "The undone player should be selectable again";
+        assert output.contains("Selected Synthetic LWB 2 for LB");
+    }
+
+    private static void explainsWhyATypedIdCannotFillTheSlot() {
+        List<Player> players = List.of(
+                playerAtMinutes(10, "GK main", "GK", 900, 2),
+                playerAtMinutes(11, "GK low", "GK", 100, 1),
+                playerAtMinutes(30, "CB wrong slot", "CB", 900, 1));
+        String output = run("1\n1\n30\n11\n424242\nM\n0\n", players);
+
+        assert output.contains("#30 CB wrong slot (CB) cannot play GK. This slot accepts: GK.");
+        assert output.contains("#11 GK low (GK) has 100 minutes, below the current cutoff of 270 minutes."
+                + " Enter L to lower the cutoff.");
+        assert output.contains("not among the displayed candidates (no player has ID 424242).");
+    }
+
+    private static void drawsThePitchWithTheCurrentSlotAndSelections() {
+        List<Player> players = syntheticPlayers();
+        int goalkeeper = idAt(players, "GK", 3);
+        String output = run("1\n2\n" + goalkeeper + "\nM\n0\n", players);
+
+        String firstPick = output.substring(0, output.indexOf("Pick 1/11"));
+        assert firstPick.contains(">GK<") && firstPick.contains("DM1") && firstPick.contains("CAM");
+        String secondPick = output.substring(output.indexOf("Selected "), output.indexOf("Pick 2/11"));
+        assert secondPick.contains(">LB<");
+        assert secondPick.contains("Synthetic GK 4");
+    }
+
+    private static void pausesAfterViewsAndUsesZeroToExit() {
+        String output = run("2\n\n4\n\n0\n", syntheticPlayers());
+        assert count(output, "Press Enter to return to the main menu") == 2;
+        assert output.contains("  0. Exit");
+        assert output.contains("Goodbye.");
+        assert !output.contains("Invalid menu option");
+    }
+
+    private static int count(String text, String value) {
+        int count = 0;
+        for (int index = text.indexOf(value); index >= 0; index = text.indexOf(value, index + 1)) {
+            count++;
+        }
+        return count;
+    }
+
     private static void opensWithMenuAndKeepsTechnicalNotesInInfo() {
-        String output = run("5\n3\n", syntheticPlayers());
-        assert output.startsWith("RED DEVIL TACTICAL LAB");
+        String output = run("4\n\n0\n", syntheticPlayers());
+        assert output.contains("RED DEVIL TACTICAL LAB");
         int menu = output.indexOf("Main menu");
         int info = output.indexOf("Data & scoring notes");
         assert menu >= 0 && info > menu : "Notes should appear only after opening Info";
@@ -52,13 +115,13 @@ public class ConsoleFlowTest {
         List<Player> goalkeepers = byPosition(players, "GK");
         List<Player> centreBacks = byPosition(players, "CB");
 
-        String input433 = "2\n1\n1\nA\n" + goalkeepers.get(0).id() + "\n"
+        String input433 = "2\n\n1\n1\nA\n" + goalkeepers.get(0).id() + "\n"
                 + idAt(players, "LWB", 2) + "\n"
                 + centreBacks.get(3).id() + "\n" + centreBacks.get(2).id() + "\n"
                 + idAt(players, "RWB", 2) + "\n" + idAt(players, "CDM", 5) + "\n"
                 + idAt(players, "CM", 3) + "\n" + idAt(players, "CM", 2) + "\n"
                 + idAt(players, "LM", 2) + "\n" + idAt(players, "CF", 2) + "\n"
-                + idAt(players, "RM", 2) + "\n3\n";
+                + idAt(players, "RM", 2) + "\n0\n";
         String output433 = run(input433, players);
 
         assert output433.contains("Player database");
@@ -68,7 +131,7 @@ public class ConsoleFlowTest {
         assert output433.contains("Starting XI complete: 11 distinct players");
         assert output433.contains("Estimated compatibility graph");
         assert output433.contains("Reachable from GK:");
-        assert output433.contains("Minimum-cost route GK -> ST:");
+        assert output433.contains("Minimum-cost route GK -> ST (cost");
         assert output433.contains("provisional; not observed chemistry");
         assert !output433.contains("FTS");
         assert !output433.contains("official chemistry");
@@ -93,13 +156,13 @@ public class ConsoleFlowTest {
                 + idAt(players, "RWB", 2) + "\n"
                 + idAt(players, "CDM", 5) + "\n" + idAt(players, "CDM", 4) + "\n"
                 + idAt(players, "LM", 2) + "\n" + idAt(players, "AM", 2) + "\n"
-                + idAt(players, "RM", 2) + "\n" + idAt(players, "CF", 2) + "\n3\n";
+                + idAt(players, "RM", 2) + "\n" + idAt(players, "CF", 2) + "\n0\n";
         String output4231 = run(input4231, players);
 
         assert output4231.contains("Formation: 4-2-3-1");
         assert output4231.contains("Starting XI complete: 11 distinct players");
         assert output4231.contains("Reachable from GK:");
-        assert output4231.contains("Minimum-cost route GK -> ST:");
+        assert output4231.contains("Minimum-cost route GK -> ST (cost");
         assert output4231.contains("provisional; not observed chemistry");
         assert !output4231.contains("FTS");
         assert !output4231.contains("PremierLeague.com");
@@ -127,9 +190,9 @@ public class ConsoleFlowTest {
         String highGoalkeeperOutput = run("1\n1\n" + goalkeepers.get(3).id() + "\n"
                 + idAt(players, "LWB", 2) + "\n", players);
 
-        String rankedCandidate = "#" + highestCentreBack + " Synthetic CB 4 (CB, 900 minutes) — RS 100.0";
-        assert lowGoalkeeperOutput.contains(rankedCandidate);
-        assert highGoalkeeperOutput.contains(rankedCandidate);
+        String rankedCandidate = "#" + highestCentreBack + " Synthetic CB 4 CB 900 RS 100.0";
+        assert squash(lowGoalkeeperOutput).contains(rankedCandidate);
+        assert squash(highGoalkeeperOutput).contains(rankedCandidate);
         assert lowGoalkeeperOutput.contains("Estimated fit: GK (#"
                 + goalkeepers.get(0).id() + ") 50.0");
         assert highGoalkeeperOutput.contains("Estimated fit: GK (#"
@@ -146,7 +209,7 @@ public class ConsoleFlowTest {
                 goalkeeper(101, "Scored 1", 900, goalkeeperMetrics(1)),
                 goalkeeper(103, "Scored 3", 900, goalkeeperMetrics(3)));
 
-        String output = run("1\n1\nA\nM\n3\n", players);
+        String output = run("1\n1\nA\nM\n0\n", players);
         assert output.contains("Showing 3 of 7 candidates");
         int allCandidates = output.indexOf("All eligible unselected candidates");
         assert allCandidates >= 0;
@@ -154,9 +217,9 @@ public class ConsoleFlowTest {
         assertOrdered(allOutput, "#104 Scored 4", "#103 Scored 3", "#102 Scored 2",
                 "#101 Scored 1", "#107 Unscored low minutes", "#105 Unscored high ID",
                 "#106 Unscored highest ID");
-        assert allOutput.contains("#107 Unscored low minutes (GK, 540 minutes) — RS unavailable");
-        assert allOutput.contains("#105 Unscored high ID (GK, 900 minutes) — RS unavailable");
-        assert allOutput.contains("#106 Unscored highest ID (GK, 900 minutes) — RS unavailable");
+        assert squash(allOutput).contains("#107 Unscored low minutes GK 540 RS unavailable");
+        assert squash(allOutput).contains("#105 Unscored high ID GK 900 RS unavailable");
+        assert squash(allOutput).contains("#106 Unscored highest ID GK 900 RS unavailable");
     }
 
     private static void completesXiWithUnscoredGoalkeeperAndReportsMissingCompatibility() {
@@ -174,17 +237,17 @@ public class ConsoleFlowTest {
                 + idAt(players, "RWB", 2) + "\nA\n" + idAt(players, "CDM", 5) + "\n"
                 + "A\n" + idAt(players, "CM", 3) + "\n" + idAt(players, "CM", 2) + "\n"
                 + idAt(players, "LM", 2) + "\n" + idAt(players, "CF", 2) + "\n"
-                + idAt(players, "RM", 2) + "\n3\n";
+                + idAt(players, "RM", 2) + "\n0\n";
 
         String output = run(input, players);
         assert output.contains("Selected Synthetic GK 1 for GK (RS unavailable).");
         assert output.contains("Estimated fit: GK (#" + goalkeeperId + ") unavailable");
         assert output.contains("Starting XI complete: 11 distinct players");
-        assert output.contains("GK -> #" + goalkeeperId + " Synthetic GK 1 (GK), RS unavailable");
-        assert output.contains("Reachable from GK: GK (#" + goalkeeperId + " Synthetic GK 1)");
+        assert squash(output).contains(" GK #" + goalkeeperId + " Synthetic GK 1 GK RS unavailable");
+        assert output.contains("Reachable from GK: 1/11 players");
         assert output.contains("Unreachable from GK:");
         assert output.contains("No route from GK to ST in this estimated compatibility model.");
-        assert !output.contains("Minimum-cost route GK -> ST:");
+        assert !output.contains("Minimum-cost route GK -> ST (cost");
     }
 
     private static void retriesInvalidChoicesAndPreservesTheDraftUntilEof() {
@@ -211,13 +274,13 @@ public class ConsoleFlowTest {
                 goalkeeper(101, "GK at 270", 270, goalkeeperMetrics(1)),
                 goalkeeper(102, "GK at 500", 500, goalkeeperMetrics(2)),
                 goalkeeper(103, "GK at 232", 232, goalkeeperMetrics(3)));
-        String output = run("1\n1\nL\n269\nL\n232\n103\nM\n3\n", players);
+        String output = run("1\n1\nL\n269\nL\n232\n103\nM\n0\n", players);
 
         assert output.contains("Slot GK — 2 eligible candidate(s) at cutoff 270 minutes.");
         assert output.contains("Slot GK — 2 eligible candidate(s) at cutoff 269 minutes.");
         assert output.contains("Slot GK — 3 eligible candidate(s) at cutoff 232 minutes.");
         assert output.contains("Low-minute stats can be less reliable.");
-        assert output.contains("#103 GK at 232 (GK, 232 minutes)");
+        assert squash(output).contains("#103 GK at 232 GK 232 RS");
         assert output.contains("Selected GK at 232 for GK");
         assert output.contains("Returning to the main menu");
         assert !output.contains("Starting XI complete");
@@ -234,7 +297,7 @@ public class ConsoleFlowTest {
                 playerAtMinutes(30, "CB at 232", "CB", 232, 1),
                 playerAtMinutes(31, "CB at 270", "CB", 270, 2),
                 playerAtMinutes(32, "CB at 500", "CB", 500, 3));
-        String output = run("1\n1\nL\n232\n10\n21\nM\n3\n", players);
+        String output = run("1\n1\nL\n232\n10\n21\nM\n0\n", players);
 
         assert output.contains("Slot GK — 2 eligible candidate(s) at cutoff 270 minutes.");
         assert output.contains("Slot GK — 3 eligible candidate(s) at cutoff 232 minutes.");
@@ -242,7 +305,7 @@ public class ConsoleFlowTest {
         assert output.contains("Slot LB — 2 eligible candidate(s) at cutoff 270 minutes.");
         assert output.contains("Selected LB at 270 for LB");
         assert output.contains("Slot LCB — 2 eligible candidate(s) at cutoff 270 minutes.");
-        assert output.contains("Player ID, L (lower minutes), or M (main menu):");
+        assert output.contains("Player ID, L (lower minutes), B (undo last pick), or M (main menu):");
         assert output.contains("Returning to the main menu");
         assert !output.contains("Starting XI complete");
     }
@@ -259,13 +322,13 @@ public class ConsoleFlowTest {
                 playerAtMinutes(31, "CB target", "CB", 900, 1),
                 playerAtMinutes(32, "CB middle", "CB", 900, 2),
                 playerAtMinutes(33, "CB relaxed", "CB", 232, 0));
-        String output = run("1\n1\n10\n20\n30\nL\n232\n31\nM\n3\n", players);
+        String output = run("1\n1\n10\n20\n30\nL\n232\n31\nM\n0\n", players);
         String rightCentreBackOutput = output.substring(output.lastIndexOf("Slot RCB —"));
 
         assert output.contains("Slot RCB — 2 eligible candidate(s) at cutoff 270 minutes.");
         assert rightCentreBackOutput.contains("Slot RCB — 3 eligible candidate(s) at cutoff 232 minutes.");
-        assert rightCentreBackOutput.contains("#31 CB target (CB, 900 minutes) — RS 33.3");
-        assert !rightCentreBackOutput.contains("#30 CB max (CB, 900 minutes)");
+        assert squash(rightCentreBackOutput).contains("#31 CB target CB 900 RS 33.3");
+        assert !squash(rightCentreBackOutput).contains("#30 CB max CB 900");
         assert rightCentreBackOutput.contains(
                 "LCB (#30) 66.7");
         assert rightCentreBackOutput.contains("Selected CB target for RCB");
@@ -279,7 +342,7 @@ public class ConsoleFlowTest {
                 playerAtMinutes(31, "CB middle", "CB", 900, 2),
                 playerAtMinutes(32, "CB low", "CB", 900, 1),
                 playerAtMinutes(33, "CB relaxed", "CB", 232, 0));
-        String output = run("1\n1\n10\n20\n31\nL\n232\nM\n3\n", players);
+        String output = run("1\n1\n10\n20\n31\nL\n232\nM\n0\n", players);
         String relaxedRightCentreBackOutput = output.substring(
                 output.indexOf("Slot RCB — 3 eligible candidate(s) at cutoff 232 minutes."));
 
@@ -297,14 +360,14 @@ public class ConsoleFlowTest {
         assert Math.abs(estimateWithStoredScore - 75.0) < 1e-9;
         assert Math.abs(estimateAfterRecomputingEarlierScore - 83.3333333333) < 1e-9;
         assert Math.abs(estimateWithStoredScore - estimateAfterRecomputingEarlierScore) > 8.0;
-        assert relaxedRightCentreBackOutput.contains("#30 CB high (CB, 900 minutes) — RS 100.0");
+        assert squash(relaxedRightCentreBackOutput).contains("#30 CB high CB 900 RS 100.0");
         assert relaxedRightCentreBackOutput.contains(
                 "LCB (#31) 75.0");
         assert !relaxedRightCentreBackOutput.contains("LCB (#31) 83.3");
     }
 
     private static void rejectsMissingAndInvalidCutoffChoices() {
-        String output = run("1\n1\nL\n0\n-1\nnone\nnot-a-number\nM\n3\n", List.of());
+        String output = run("1\n1\nL\n0\n-1\nnone\nnot-a-number\nM\n0\n", List.of());
 
         assert output.contains("No eligible unselected candidates can fill GK at cutoff 270 minutes.");
         assert output.contains("New minimum minutes (1-269");
@@ -313,7 +376,7 @@ public class ConsoleFlowTest {
         assert output.contains("Returning to the main menu");
         assert !output.contains("Starting XI complete");
 
-        String minimumCutoffOutput = run("1\n1\nL\n1\nM\n3\n", List.of());
+        String minimumCutoffOutput = run("1\n1\nL\n1\nM\n0\n", List.of());
         assert minimumCutoffOutput.contains("Slot GK — 0 eligible candidate(s) at cutoff 1 minutes.");
         assert !minimumCutoffOutput.contains("1 to 0");
         assert minimumCutoffOutput.contains("Returning to the main menu");
@@ -326,13 +389,13 @@ public class ConsoleFlowTest {
     }
 
     private static void returnsToMenuForMissingCandidatesAndHandlesSmallCohorts() {
-        String noPlayersOutput = run("1\n1\nM\n3\n", List.of());
+        String noPlayersOutput = run("1\n1\nM\n0\n", List.of());
         assert noPlayersOutput.contains("No eligible unselected candidates can fill GK at cutoff 270 minutes.");
         assert noPlayersOutput.contains("Returning to the main menu");
         assert !noPlayersOutput.contains("Starting XI complete");
 
         Player onlyGoalkeeper = player(9000, "GK", 1);
-        String oneCandidateOutput = run("1\n1\n#9000\nM\n3\n", List.of(onlyGoalkeeper));
+        String oneCandidateOutput = run("1\n1\n#9000\nM\n0\n", List.of(onlyGoalkeeper));
         assert oneCandidateOutput.contains(
                 "Showing 1 of 1 candidates");
         assert oneCandidateOutput.contains("Selected Synthetic GK 9000 for GK");
@@ -348,7 +411,7 @@ public class ConsoleFlowTest {
     }
 
     private static void canReturnToTheMainMenuBeforeCompletingADraft() {
-        String output = run("1\n1\nM\n3\n", syntheticPlayers());
+        String output = run("1\n1\nM\n0\n", syntheticPlayers());
         assert output.contains("incomplete draft is discarded");
         assert output.contains("Goodbye.");
         assert !output.contains("Starting XI complete");
@@ -367,7 +430,7 @@ public class ConsoleFlowTest {
         assert output.contains("Starting XI complete: 11 distinct players");
         assert output.contains("Unreachable from GK:");
         assert output.contains("No route from GK to ST in this estimated compatibility model.");
-        assert !output.contains("Minimum-cost route GK -> ST:");
+        assert !output.contains("Minimum-cost route GK -> ST (cost");
     }
 
     private static void rejectsMixedScoringProfilesBeforeStartingConsoleFlow() {
@@ -472,24 +535,47 @@ public class ConsoleFlowTest {
     }
 
     private static void assertSlotSelection(String output, String slot, int playerId) {
-        assert output.contains(slot + " -> #" + playerId + " ") : slot + " / " + playerId;
+        boolean found = selectedRows(output).stream()
+                .anyMatch(row -> row[0].equals(slot) && row[1].equals(Integer.toString(playerId)));
+        assert found : slot + " / " + playerId;
     }
 
     private static void assertDistinctSelectionRows(String output) {
-        Set<Integer> playerIds = new HashSet<>();
-        int rowCount = 0;
+        Set<String> playerIds = new HashSet<>();
+        List<String[]> rows = selectedRows(output);
+        for (String[] row : rows) {
+            playerIds.add(row[1]);
+        }
+        assert rows.size() == 11 : "expected 11 selected rows, got " + rows.size();
+        assert playerIds.size() == 11 : "selected player IDs must be unique";
+    }
+
+    private static String squash(String text) {
+        return text.replaceAll(" {2,}", " ");
+    }
+
+    /** Rows of the first "Selected XI" table as {slot, playerId, roleScoreText}. */
+    private static List<String[]> selectedRows(String output) {
+        List<String[]> rows = new ArrayList<>();
+        boolean inTable = false;
         for (String line : output.split("\\R")) {
-            int marker = line.indexOf(" -> #");
-            if (marker < 0) {
+            if (line.contains(" Selected XI ")) {
+                inTable = true;
                 continue;
             }
-            int idStart = marker + " -> #".length();
-            int idEnd = line.indexOf(' ', idStart);
-            assert idEnd > idStart : line;
-            playerIds.add(Integer.parseInt(line.substring(idStart, idEnd)));
-            rowCount++;
+            if (!inTable) {
+                continue;
+            }
+            if (line.trim().startsWith("Average RS")) {
+                break;
+            }
+            String[] tokens = line.trim().split(" +");
+            if (tokens.length < 2 || !tokens[1].startsWith("#")) {
+                continue;
+            }
+            String score = line.substring(line.indexOf("RS ") + 3).trim().split(" ")[0];
+            rows.add(new String[] {tokens[0], tokens[1].substring(1), score});
         }
-        assert rowCount == 11 : "expected 11 selected rows, got " + rowCount;
-        assert playerIds.size() == 11 : "selected player IDs must be unique";
+        return rows;
     }
 }

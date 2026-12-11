@@ -32,6 +32,20 @@ public final class StartingXI {
         return true;
     }
 
+    /** Clears the slot and returns the player who filled it, if any. */
+    public Optional<Player> remove(String slot) {
+        if (slot == null) {
+            return Optional.empty();
+        }
+        int slotIndex = slots.indexOf(slot);
+        if (slotIndex < 0) {
+            return Optional.empty();
+        }
+        Player removed = players[slotIndex];
+        players[slotIndex] = null;
+        return Optional.ofNullable(removed);
+    }
+
     public Optional<Player> get(String slot) {
         if (slot == null) {
             return Optional.empty();

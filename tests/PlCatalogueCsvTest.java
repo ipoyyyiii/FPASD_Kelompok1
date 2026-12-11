@@ -112,7 +112,7 @@ public final class PlCatalogueCsvTest {
             assert players.get(4).position().equals("GK");
             assert formation.eligible(players.get(4), "GK");
 
-            String output = invokeMain(new String[] {"--catalogue", file.toString()}, "4\n3\n");
+            String output = invokeMain(new String[] {"--catalogue", file.toString()}, "5\n0\n");
             assert output.contains("position_detail=\"ST\" (tag blank)");
             assert output.contains("position_detail=\"DM\" (tag blank)");
             assert output.contains("position_detail=\"GK\" (tag blank)");
@@ -137,8 +137,8 @@ public final class PlCatalogueCsvTest {
     }
 
     private static void keepsTheExistingOneArgumentCliAndRunsCatalogueDatabaseMode() throws IOException {
-        String catalogueOutput = invokeMain(new String[] {"--catalogue", FIXTURE.toString()}, "2\n3\n");
-        assert catalogueOutput.startsWith("RED DEVIL TACTICAL LAB");
+        String catalogueOutput = invokeMain(new String[] {"--catalogue", FIXTURE.toString()}, "2\n\n0\n");
+        assert catalogueOutput.contains("RED DEVIL TACTICAL LAB");
         assert catalogueOutput.contains("Player database (3 players)");
         assert catalogueOutput.contains("Position");
         assert catalogueOutput.contains("Goals");
@@ -147,9 +147,9 @@ public final class PlCatalogueCsvTest {
                 line.matches("#101\\s+Andre, \"The Wall\" Onana\\s+-\\s+900\\s+0\\s+0\\s+23\\s+3"));
         assert !catalogueOutput.contains("position_detail=");
         assert !catalogueOutput.contains("opta_mins_played");
-        assert catalogueOutput.contains("4. Review optional player positions");
+        assert catalogueOutput.contains("5. Review optional player positions");
 
-        String infoOutput = invokeMain(new String[] {"--catalogue", FIXTURE.toString()}, "5\n3\n");
+        String infoOutput = invokeMain(new String[] {"--catalogue", FIXTURE.toString()}, "4\n\n0\n");
         assert infoOutput.contains("caller-supplied CSV expected in pl-catalogue players.csv format");
         assert infoOutput.contains("file identity, source, season, capture date, and reuse rights are not verified");
         assert !infoOutput.contains("pl-catalogue 2026/27");
@@ -159,7 +159,7 @@ public final class PlCatalogueCsvTest {
         assert !infoOutput.contains("No position_tm labels are available for review in the loaded player list.");
 
         String legacyOutput = invokeMain(
-                new String[] {"tests/fixtures/players-synthetic.csv"}, "2\n5\n3\n");
+                new String[] {"tests/fixtures/players-synthetic.csv"}, "2\n\n4\n\n0\n");
         assert legacyOutput.contains("CSV argument: tests/fixtures/players-synthetic.csv");
         assert legacyOutput.contains("Player database");
         assert !legacyOutput.contains("expected in pl-catalogue players.csv format");
@@ -172,7 +172,7 @@ public final class PlCatalogueCsvTest {
                     player_id,first_name,second_name,team,season_minutes,position_detail,opta_mins_played,opta_clearances,opta_interceptions
                     101,Synthetic,Defender,Man Utd,820,Centre-Back,830,51,0
                     """);
-            String output = invokeMain(new String[] {"--catalogue", file.toString()}, "6\n999\n#101\n3\n");
+            String output = invokeMain(new String[] {"--catalogue", file.toString()}, "3\n999\n#101\n\n0\n");
             assert output.contains("No player with that ID.");
             assert output.contains("#101 Synthetic Defender");
             assert output.contains("FPL season minutes: 820");
@@ -204,17 +204,17 @@ public final class PlCatalogueCsvTest {
                     900045,,Synthetic Keeper,GK
                     """);
             String output = invokeMain(new String[] {"--catalogue", stats.toString()},
-                    "2\n6\n#900045\n1\n2\nM\n3\n");
+                    "2\n\n3\n#900045\n\n1\n2\nM\n0\n");
             assert output.contains("Player database (3 players)");
             assert !output.contains("Synthetic Loan");
             assert output.lines().anyMatch(line -> line.matches("#101\\s+Synthetic Flexible\\s+CM/DM\\s+330.*"));
             assert output.contains("FPL season minutes: unavailable");
-            assert !output.contains("4. Review optional player positions");
+            assert !output.contains("5. Review optional player positions");
             assert !output.contains("4-2-3-1 needs two different defensive midfielders");
             assert output.contains("Slot GK — 0 eligible candidate(s)");
 
             Files.writeString(roster, "id,catalogue_id,name,positions\n101,999,Unknown Match,CM\n");
-            String invalid = invokeMain(new String[] {"--catalogue", stats.toString()}, "2\n3\n");
+            String invalid = invokeMain(new String[] {"--catalogue", stats.toString()}, "2\n\n0\n");
             assert invalid.contains("catalogue_id") && invalid.contains("unused player in the snapshot");
             assert !invalid.contains("Player database");
         } finally {

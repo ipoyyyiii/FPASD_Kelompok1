@@ -282,7 +282,7 @@ public final class CatalogueRoleScorerTest {
         var previousIn = System.in;
         var previousOut = System.out;
         try {
-            System.setIn(new ByteArrayInputStream("5\n3\n".getBytes(StandardCharsets.UTF_8)));
+            System.setIn(new ByteArrayInputStream("4\n\n0\n".getBytes(StandardCharsets.UTF_8)));
             System.setOut(output);
             Main.main(new String[] {"--catalogue", csv.toString()});
         } finally {

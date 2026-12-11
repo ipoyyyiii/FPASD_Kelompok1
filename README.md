@@ -72,13 +72,9 @@ Script memakai snapshot pemain asli di `data/` secara otomatis. Untuk file lain:
 ./run.sh --catalogue path/ke/players.csv
 ```
 
+Script meng-compile `src/` ke `build/` terlebih dahulu, sehingga berjalan di Java 17 ke atas. Perintah `java src/Main.java` tidak dipakai karena menjalankan program multi-file langsung dari source baru didukung di Java 22.
+
 Alternatif tanpa script:
-
-```bash
-java src/Main.java --catalogue data/man-utd-pl-catalogue-2026-27-2026-12-02.csv
-```
-
-Atau compile dulu:
 
 ```bash
 mkdir -p build
@@ -88,7 +84,22 @@ java -cp build Main --catalogue data/man-utd-pl-catalogue-2026-27-2026-12-02.csv
 
 Pastikan JDK tersedia (`java -version` dan `javac -version`). Aplikasi tidak memverifikasi asal, musim, tanggal pengambilan, atau izin penggunaan file secara otomatis. Tidak semua metrik yang dibutuhkan Role Score tersedia melalui adapter katalog.
 
-Di menu utama, pilih `1` untuk menyusun Starting XI, `2` untuk membuka tabel pemain, atau `6` lalu masukkan ID untuk melihat detail statistik per pemain. Menu `5` menjelaskan data dan skor. Pada daftar kandidat, ketik ID seperti `412` atau `#412`. Gunakan `A` saat ditawarkan untuk menampilkan semua kandidat, atau `L` saat kandidat kurang untuk menurunkan batas menit pada slot tersebut. Opsi `4` hanya muncul pada katalog tanpa daftar skuad pendamping, untuk meninjau posisi tambahan per pemain.
+Di menu utama, pilih `1` untuk menyusun Starting XI, `2` untuk membuka tabel pemain, `3` lalu masukkan ID untuk melihat detail statistik per pemain, `4` untuk penjelasan data dan skor, atau `0` untuk keluar. Setelah tabel, statistik, atau info tampil, tekan Enter untuk kembali ke menu. Opsi `5` hanya muncul pada katalog tanpa daftar skuad pendamping, untuk meninjau posisi tambahan per pemain.
+
+Saat menyusun XI, aplikasi menggambar lapangan sesuai formasi sebelum setiap pilihan: slot yang sedang diisi ditandai `>LB<`, slot yang sudah terisi menampilkan nama pemain. Pada daftar kandidat, ketik ID seperti `412` atau `#412`. Perintah yang tersedia:
+
+| Perintah | Fungsi |
+|---|---|
+| `A` | Menampilkan semua kandidat (muncul jika kandidat lebih dari 3). |
+| `L` | Menurunkan batas menit untuk slot ini (muncul jika kandidat kurang dari 3). |
+| `B` | Membatalkan pilihan slot sebelumnya dan memilih ulang. |
+| `M` | Kembali ke menu utama; draf yang belum lengkap dibuang. |
+
+Jika ID yang diketik tidak bisa dipilih, aplikasi menjelaskan alasannya, misalnya posisi pemain tidak cocok dengan slot atau menit bermainnya di bawah batas.
+
+Kandidat dan Starting XI ditampilkan sebagai tabel dengan bar Role Score. Laporan akhir menampilkan rata-rata RS, jumlah pemain yang terhubung dari GK, dan rute biaya minimum GK → ST per baris.
+
+Saat dijalankan lewat `./run.sh` di terminal, aplikasi memakai warna (RS hijau ≥ 70, kuning ≥ 40, merah < 40) dan membersihkan layar di setiap pilihan sehingga lapangan tetap di posisi yang sama. Jika input atau output dialihkan (misalnya demo dengan `< tests/fixtures/...`), tampilan otomatis polos tanpa kode warna. Set `NO_COLOR=1` untuk mematikan warna saja; jalankan `java -cp build Main ...` langsung untuk tampilan polos.
 
 Untuk data uji sintetis:
 

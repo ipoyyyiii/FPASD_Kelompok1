@@ -17,6 +17,12 @@ import java.util.Set;
 public final class Main {
     private static final int MINIMUM_MINUTES = 270;
     private static final int TOP_CANDIDATE_COUNT = 3;
+    private static final String REVIEW_OPTION = "5";
+    private static final int BANNER_WIDTH = 42;
+    private static final int PITCH_CELL = 16;
+    private static final int PITCH_WIDTH = PITCH_CELL * 4;
+    private static final int POSITION_WIDTH = 12;
+    private static final int MAX_PLAYER_LABEL = 36;
 
     private Main() {
     }
@@ -44,6 +50,7 @@ public final class Main {
                     roster = sibling;
                 }
             }
+            ConsoleStyle.configureFromSystem();
             run(new Scanner(System.in), System.out, players, csvPath, catalogueMode, roster);
         } catch (IOException | IllegalArgumentException exception) {
             System.out.println("Could not load the user-specified CSV: " + exception.getMessage());
@@ -62,21 +69,21 @@ public final class Main {
         List<Player> currentPlayers = List.copyOf(players);
         RoleScorer.requireSingleScoringProfile(currentPlayers);
 
-        out.println("RED DEVIL TACTICAL LAB");
+        printBanner(out);
         out.printf(roster == null ? "%d players loaded%n" : "%d active squad players loaded%n",
                 currentPlayers.size());
         boolean canReviewPositionTm = hasPositionTmColumn(currentPlayers);
         while (true) {
             out.println();
-            out.println("Main menu");
-            out.println("1. Build a Starting XI");
-            out.println("2. View player database");
-            out.println("3. Exit");
+            out.println(sectionTitle("Main menu"));
+            out.println("  1. Build a Starting XI");
+            out.println("  2. View player database");
+            out.println("  3. View player stats by ID");
+            out.println("  4. Data & scoring info");
             if (canReviewPositionTm) {
-                out.println("4. Review optional player positions");
+                out.println("  " + REVIEW_OPTION + ". Review optional player positions");
             }
-            out.println("5. Data & scoring info");
-            out.println("6. View player stats by ID");
+            out.println("  0. Exit");
             String choice = readLine(in, out, "Choose an option: ");
             if (choice == null) {
                 out.println("End of input. Exiting.");
@@ -89,23 +96,71 @@ public final class Main {
                         return;
                     }
                 }
-                case "2" -> showDatabase(out, currentPlayers);
+                case "2" -> {
+                    showDatabase(out, currentPlayers);
+                    pause(in, out);
+                }
                 case "3" -> {
-                    out.println("Goodbye.");
-                    return;
+                    if (showPlayerStats(in, out, currentPlayers)) {
+                        pause(in, out);
+                    }
                 }
                 case "4" -> {
+                    showInfo(out, currentPlayers, csvPath, catalogueMode, roster);
+                    pause(in, out);
+                }
+                case REVIEW_OPTION -> {
                     if (canReviewPositionTm) {
                         currentPlayers = reviewPositionTm(in, out, currentPlayers);
                     } else {
                         out.println("Invalid menu option. Choose one of the options above.");
                     }
                 }
-                case "5" -> showInfo(out, currentPlayers, csvPath, catalogueMode, roster);
-                case "6" -> showPlayerStats(in, out, currentPlayers);
+                case "0" -> {
+                    out.println("Goodbye.");
+                    return;
+                }
                 default -> out.println("Invalid menu option. Choose one of the options above.");
             }
         }
+    }
+
+    private static void printBanner(PrintStream out) {
+        String line = "═".repeat(BANNER_WIDTH);
+        out.println(ConsoleStyle.red("╔" + line + "╗"));
+        out.println(ConsoleStyle.red("║") + ConsoleStyle.bold(center("RED DEVIL TACTICAL LAB", BANNER_WIDTH))
+                + ConsoleStyle.red("║"));
+        out.println(ConsoleStyle.red("║") + center("Manchester United Starting XI builder", BANNER_WIDTH)
+                + ConsoleStyle.red("║"));
+        out.println(ConsoleStyle.red("╚" + line + "╝"));
+    }
+
+    private static String sectionTitle(String title) {
+        int side = Math.max(2, (BANNER_WIDTH + 2 - title.length() - 2) / 2);
+        return ConsoleStyle.red("─".repeat(side)) + " " + ConsoleStyle.bold(title) + " "
+                + ConsoleStyle.red("─".repeat(side));
+    }
+
+    private static String roleName(String slot) {
+        return switch (slot) {
+            case "GK" -> "Goalkeeper";
+            case "LB" -> "Left-Back";
+            case "RB" -> "Right-Back";
+            case "LCB" -> "Left Centre-Back";
+            case "RCB" -> "Right Centre-Back";
+            case "DM", "DM1", "DM2" -> "Defensive Midfielder";
+            case "LCM" -> "Left Central Midfielder";
+            case "RCM" -> "Right Central Midfielder";
+            case "LW" -> "Left Winger";
+            case "RW" -> "Right Winger";
+            case "CAM" -> "Attacking Midfielder";
+            case "ST" -> "Striker";
+            default -> slot;
+        };
+    }
+
+    private static void pause(Scanner in, PrintStream out) {
+        readLine(in, out, "\nPress Enter to return to the main menu...");
     }
 
     private static boolean buildStartingXI(Scanner in, PrintStream out, List<Player> players) {
@@ -140,9 +195,21 @@ public final class Main {
         StartingXI startingXI = new StartingXI(formation);
         Map<String, OptionalDouble> selectedRoleScores = new HashMap<>();
         List<String> slots = formation.slots();
-        for (int step = 0; step < slots.size(); step++) {
+        int step = 0;
+        String lastNotice = null;
+        nextSlot:
+        while (step < slots.size()) {
             String slot = slots.get(step);
             int minimumMinutes = MINIMUM_MINUTES;
+            if (ConsoleStyle.interactive() && lastNotice != null) {
+                // Redraw in place: the pitch already shows every earlier pick. The first pick is
+                // not cleared so the formation intro and any coverage warning stay visible.
+                out.print(ConsoleStyle.clearScreen());
+                out.println(sectionTitle("Formation " + formationName(formation)));
+                out.println(lastNotice);
+            }
+            out.println();
+            printPitch(out, formation, startingXI, slot);
             while (true) {
                 Map<Integer, OptionalDouble> fullCohortScores =
                         RoleScorer.score(players, slot, minimumMinutes);
@@ -150,7 +217,8 @@ public final class Main {
                         formation, slot, playerIndex, fullCohortScores, minimumMinutes);
                 List<CandidateOption> availableCandidates = withoutSelected(rankedCandidates, startingXI);
 
-                out.printf("%nPick %d/%d%n", step + 1, slots.size());
+                out.printf("%n%s%n", ConsoleStyle.bold(String.format("Pick %d/%d — %s (%s)",
+                        step + 1, slots.size(), slot, roleName(slot))));
                 out.printf(Locale.ROOT, "Slot %s — %d eligible candidate(s) at cutoff %d minutes.%n",
                         slot, availableCandidates.size(), minimumMinutes);
                 if (availableCandidates.isEmpty()) {
@@ -166,10 +234,20 @@ public final class Main {
 
                 CandidateChoice choice = selectCandidate(
                         in, out, formation, slot, availableCandidates, startingXI, selectedRoleScores,
-                        minimumMinutes);
+                        minimumMinutes, players, step > 0);
                 if (choice.lowerCutoff() > 0) {
                     minimumMinutes = choice.lowerCutoff();
                     continue;
+                }
+                if (choice.back()) {
+                    String previousSlot = slots.get(step - 1);
+                    Player removed = startingXI.remove(previousSlot).orElseThrow();
+                    selectedRoleScores.remove(previousSlot);
+                    lastNotice = ConsoleStyle.yellow(String.format("Undid the %s pick (%s). Choose %s again.",
+                            previousSlot, removed.name(), previousSlot));
+                    out.println(lastNotice);
+                    step--;
+                    continue nextSlot;
                 }
                 if (choice.candidate() == null) {
                     return !choice.endOfInput();
@@ -181,16 +259,22 @@ public final class Main {
                 }
                 selectedRoleScores.put(slot, selected.roleScore());
                 if (selected.roleScore().isPresent()) {
-                    out.printf(Locale.ROOT, "Selected %s for %s (RS %.1f).%n",
+                    lastNotice = String.format(Locale.ROOT, "Selected %s for %s (RS %.1f).",
                             selected.player().name(), slot, selected.roleScore().getAsDouble());
                 } else {
-                    out.printf("Selected %s for %s (RS unavailable).%n",
+                    lastNotice = String.format("Selected %s for %s (RS unavailable).",
                             selected.player().name(), slot);
                 }
-                break;
+                lastNotice = ConsoleStyle.green("✓ ") + lastNotice;
+                out.println(lastNotice);
+                step++;
+                continue nextSlot;
             }
         }
 
+        if (ConsoleStyle.interactive()) {
+            out.print(ConsoleStyle.clearScreen());
+        }
         reportStartingXI(out, formation, startingXI, selectedRoleScores);
         return true;
     }
@@ -215,8 +299,8 @@ public final class Main {
                         .filter("DM"::equals).isPresent())
                 .findFirst()
                 .ifPresent(player -> out.printf(
-                        "Press M for the main menu, then option 4 to review #%d %s as an optional DM.%n",
-                        player.id(), player.name()));
+                        "Press M for the main menu, then option %s to review #%d %s as an optional DM.%n",
+                        REVIEW_OPTION, player.id(), player.name()));
     }
 
     private static List<Player> reviewPositionTm(Scanner in, PrintStream out, List<Player> players) {
@@ -371,17 +455,17 @@ public final class Main {
                     + ", or M for main menu): ");
             if (choice == null) {
                 out.println("End of input. This draft is incomplete and is not reported as an XI.");
-                return new CandidateChoice(null, true, 0);
+                return CandidateChoice.inputEnded();
             }
             String trimmed = choice.trim();
             if ("M".equalsIgnoreCase(trimmed)) {
                 out.println("Returning to the main menu; this incomplete draft is discarded.");
-                return new CandidateChoice(null, false, 0);
+                return CandidateChoice.mainMenu();
             }
             try {
                 int minimumMinutes = Integer.parseInt(trimmed);
                 if (minimumMinutes >= 1 && minimumMinutes < currentMinimumMinutes) {
-                    return new CandidateChoice(null, false, minimumMinutes);
+                    return new CandidateChoice(null, false, minimumMinutes, false);
                 }
             } catch (NumberFormatException ignored) {
                 // Invalid input is retried below.
@@ -412,24 +496,40 @@ public final class Main {
             PrintStream out, Formation formation, String slot, List<CandidateOption> availableCandidates,
             int count, StartingXI startingXI, Map<String, OptionalDouble> selectedRoleScores) {
         int shown = Math.min(count, availableCandidates.size());
+        List<Player> shownPlayers = new ArrayList<>();
+        for (int index = 0; index < shown; index++) {
+            shownPlayers.add(availableCandidates.get(index).player());
+        }
+        int labelWidth = playerLabelWidth(shownPlayers);
+        out.println(ConsoleStyle.dim(String.format("  %-" + labelWidth + "s %-" + POSITION_WIDTH + "s %5s  %s",
+                "Player", "Position", "Min", "Role Score")));
         for (int index = 0; index < shown; index++) {
             showCandidate(out, formation, slot, availableCandidates.get(index),
-                    startingXI, selectedRoleScores);
+                    startingXI, selectedRoleScores, labelWidth);
         }
+    }
+
+    private static String playerLabel(Player player) {
+        return "#" + player.id() + " " + player.name();
+    }
+
+    /** Width of the "#id name" column so every row in one table lines up. */
+    private static int playerLabelWidth(List<Player> players) {
+        int width = "Player".length();
+        for (Player player : players) {
+            width = Math.max(width, playerLabel(player).length());
+        }
+        return Math.min(width, MAX_PLAYER_LABEL);
     }
 
     private static void showCandidate(
             PrintStream out, Formation formation, String slot, CandidateOption candidate,
-            StartingXI startingXI, Map<String, OptionalDouble> selectedRoleScores) {
+            StartingXI startingXI, Map<String, OptionalDouble> selectedRoleScores, int labelWidth) {
         Player player = candidate.player();
-        if (candidate.roleScore().isPresent()) {
-            out.printf(Locale.ROOT, "  #%d %s (%s, %d minutes) — RS %.1f%n",
-                    player.id(), player.name(), candidatePositionLabel(player), player.minutes(),
-                    candidate.roleScore().getAsDouble());
-        } else {
-            out.printf("  #%d %s (%s, %d minutes) — RS unavailable%n",
-                    player.id(), player.name(), candidatePositionLabel(player), player.minutes());
-        }
+        out.printf("  %-" + labelWidth + "s %-" + POSITION_WIDTH + "s %5d  %s%n",
+                fitColumn(playerLabel(player), labelWidth),
+                fitColumn(candidatePositionLabel(player), POSITION_WIDTH),
+                player.minutes(), ConsoleStyle.roleScoreCell(candidate.roleScore()));
 
         List<String> estimates = new ArrayList<>();
         for (String selectedSlot : formation.slots()) {
@@ -453,7 +553,8 @@ public final class Main {
     private static CandidateChoice selectCandidate(
             Scanner in, PrintStream out, Formation formation, String slot,
             List<CandidateOption> availableCandidates,
-            StartingXI startingXI, Map<String, OptionalDouble> selectedRoleScores, int minimumMinutes) {
+            StartingXI startingXI, Map<String, OptionalDouble> selectedRoleScores, int minimumMinutes,
+            List<Player> allPlayers, boolean canGoBack) {
         boolean showAll = false;
         boolean canLower = availableCandidates.size() < TOP_CANDIDATE_COUNT && minimumMinutes > 1;
         while (true) {
@@ -467,16 +568,22 @@ public final class Main {
             if (canLower) {
                 actions.add("L (lower minutes)");
             }
+            if (canGoBack) {
+                actions.add("B (undo last pick)");
+            }
             String prompt = actions.isEmpty() ? "M (main menu): "
                     : String.join(", ", actions) + ", or M (main menu): ";
             String choice = readLine(in, out, prompt);
             if (choice == null) {
                 out.println("End of input. This draft is incomplete and is not reported as an XI.");
-                return new CandidateChoice(null, true, 0);
+                return CandidateChoice.inputEnded();
             }
             String trimmed = choice.trim();
             if (canLower && "L".equalsIgnoreCase(trimmed)) {
                 return readLowerCutoff(in, out, minimumMinutes);
+            }
+            if (canGoBack && "B".equalsIgnoreCase(trimmed)) {
+                return new CandidateChoice(null, false, 0, true);
             }
             if ("A".equalsIgnoreCase(trimmed) && !availableCandidates.isEmpty()) {
                 showAll = true;
@@ -487,33 +594,115 @@ public final class Main {
             }
             if ("M".equalsIgnoreCase(trimmed)) {
                 out.println("Returning to the main menu; this incomplete draft is discarded.");
-                return new CandidateChoice(null, false, 0);
+                return CandidateChoice.mainMenu();
             }
 
             int playerId;
             try {
                 playerId = Integer.parseInt(trimmed.startsWith("#") ? trimmed.substring(1) : trimmed);
             } catch (NumberFormatException exception) {
-                out.println(availableCandidates.isEmpty() ? "Choose one of the options above."
-                        : "Enter a listed player ID or use an option above.");
+                out.println(ConsoleStyle.yellow(availableCandidates.isEmpty() ? "Choose one of the options above."
+                        : "Enter a listed player ID or use an option above."));
                 continue;
             }
             if (isSelected(startingXI, playerId)) {
-                out.println("That player is already selected; choose a different player.");
+                out.println(ConsoleStyle.yellow("That player is already selected; choose a different player."));
                 continue;
             }
             CandidateOption candidate = findCandidate(
                     showAll ? availableCandidates : topCandidates(availableCandidates),
                     playerId);
             if (candidate != null) {
-                return new CandidateChoice(candidate, false, 0);
+                return new CandidateChoice(candidate, false, 0, false);
             }
             if (!showAll && findCandidate(availableCandidates, playerId) != null) {
-                out.println("That ID is eligible but not among the displayed candidates; enter A to list all.");
+                out.println(ConsoleStyle.yellow(
+                        "That ID is eligible but not among the displayed candidates; enter A to list all."));
             } else {
-                out.println("That player ID is not among the displayed candidates.");
+                out.println(ConsoleStyle.yellow(
+                        whyNotSelectable(formation, slot, allPlayers, playerId, minimumMinutes, canLower)));
             }
         }
+    }
+
+    /** Explains why a typed ID cannot fill the slot, instead of a generic rejection. */
+    private static String whyNotSelectable(Formation formation, String slot, List<Player> allPlayers,
+                                           int playerId, int minimumMinutes, boolean canLower) {
+        Player player = null;
+        for (Player candidate : allPlayers) {
+            if (candidate.id() == playerId) {
+                player = candidate;
+                break;
+            }
+        }
+        if (player == null) {
+            return "That player ID is not among the displayed candidates (no player has ID " + playerId + ").";
+        }
+        String who = "#" + player.id() + " " + player.name() + " (" + candidatePositionLabel(player) + ")";
+        if (!formation.eligible(player, slot)) {
+            return who + " cannot play " + slot + ". This slot accepts: "
+                    + String.join(", ", formation.allowedPositions(slot)) + ".";
+        }
+        if (!player.hasMinutes()) {
+            return who + " has no recorded minutes, so cannot be picked for an XI.";
+        }
+        if (player.minutes() < minimumMinutes) {
+            return who + " has " + player.minutes() + " minutes, below the current cutoff of "
+                    + minimumMinutes + " minutes." + (canLower ? " Enter L to lower the cutoff." : "");
+        }
+        return "That player ID is not among the displayed candidates.";
+    }
+
+    private static void printPitch(PrintStream out, Formation formation, StartingXI startingXI,
+                                   String currentSlot) {
+        String edge = ConsoleStyle.green("|");
+        String border = ConsoleStyle.green("+" + "-".repeat(PITCH_WIDTH + 2) + "+");
+        out.println(border);
+        boolean firstRow = true;
+        for (List<String> row : formation.pitchRows()) {
+            if (!firstRow) {
+                out.println(edge + " " + " ".repeat(PITCH_WIDTH) + " " + edge);
+            }
+            firstRow = false;
+            // Pad from the plain cell widths so colour codes never shift the alignment.
+            int used = row.size() * PITCH_CELL;
+            String leftPad = " ".repeat((PITCH_WIDTH - used) / 2);
+            String rightPad = " ".repeat(PITCH_WIDTH - used - (PITCH_WIDTH - used) / 2);
+            StringBuilder labels = new StringBuilder(leftPad);
+            StringBuilder names = new StringBuilder(leftPad);
+            for (String slot : row) {
+                boolean current = slot.equals(currentSlot);
+                String label = center(current ? ">" + slot + "<" : slot, PITCH_CELL);
+                Optional<Player> player = startingXI.get(slot);
+                String name = center(player.map(selected -> pitchName(selected.name()))
+                        .orElse(current ? "?" : "-"), PITCH_CELL);
+                if (current) {
+                    labels.append(ConsoleStyle.yellow(label));
+                    names.append(ConsoleStyle.yellow(name));
+                } else {
+                    labels.append(ConsoleStyle.dim(label));
+                    names.append(player.isPresent() ? ConsoleStyle.bold(name) : ConsoleStyle.dim(name));
+                }
+            }
+            out.println(edge + " " + labels + rightPad + " " + edge);
+            out.println(edge + " " + names + rightPad + " " + edge);
+        }
+        out.println(border);
+    }
+
+    private static String pitchName(String name) {
+        String clean = name.replaceAll("\\p{Cntrl}", " ").trim();
+        int width = PITCH_CELL - 2;
+        if (clean.length() <= width) {
+            return clean;
+        }
+        return fitColumn(clean.substring(clean.lastIndexOf(' ') + 1), width);
+    }
+
+    private static String center(String text, int width) {
+        String fitted = text.length() > width ? fitColumn(text, width) : text;
+        int left = (width - fitted.length()) / 2;
+        return " ".repeat(left) + fitted + " ".repeat(width - fitted.length() - left);
     }
 
     private static List<CandidateOption> topCandidates(List<CandidateOption> availableCandidates) {
@@ -547,20 +736,46 @@ public final class Main {
         }
 
         out.println();
-        out.println("Starting XI complete: 11 distinct players (all choices made manually).");
-        out.println("Selected XI:");
+        out.println(ConsoleStyle.green("✓ Starting XI complete: 11 distinct players (all choices made manually)."));
+        printPitch(out, formation, startingXI, null);
+
+        out.println();
+        out.println(sectionTitle("Selected XI"));
+        List<Player> lineup = new ArrayList<>();
+        for (String slot : formation.slots()) {
+            lineup.add(startingXI.get(slot).orElseThrow());
+        }
+        int labelWidth = playerLabelWidth(lineup);
+        out.println(ConsoleStyle.dim(String.format("  %-4s %-" + labelWidth + "s %-" + POSITION_WIDTH + "s %s",
+                "Slot", "Player", "Position", "Role Score")));
+        double total = 0.0;
+        int scored = 0;
         for (String slot : formation.slots()) {
             Player player = startingXI.get(slot).orElseThrow();
             OptionalDouble score = selectedRoleScores.getOrDefault(slot, OptionalDouble.empty());
-            String scoreText = score.isPresent()
-                    ? String.format(Locale.ROOT, "%.1f", score.getAsDouble())
-                    : "unavailable";
-            out.printf("%s -> #%d %s (%s), RS %s%n",
-                    slot, player.id(), player.name(), candidatePositionLabel(player), scoreText);
+            if (score.isPresent()) {
+                total += score.getAsDouble();
+                scored++;
+            }
+            out.printf("  %-4s %-" + labelWidth + "s %-" + POSITION_WIDTH + "s %s%n",
+                    slot, fitColumn(playerLabel(player), labelWidth),
+                    fitColumn(candidatePositionLabel(player), POSITION_WIDTH),
+                    ConsoleStyle.roleScoreCell(score));
+        }
+        if (scored == 0) {
+            out.println("  Average RS: unavailable (no selected player has a Role Score)");
+        } else {
+            double average = total / scored;
+            String scope = scored == formation.slots().size() ? "all 11 players"
+                    : scored + " of 11 players with a Role Score";
+            out.println("  Average RS: " + ConsoleStyle.byScore(average,
+                    String.format(Locale.ROOT, "%.1f", average)) + " (" + scope + ")");
         }
 
         out.println();
-        out.println("Estimated compatibility graph (provisional; not observed chemistry or passing data).");
+        out.println(sectionTitle("Compatibility graph"));
+        out.println(ConsoleStyle.dim(
+                "Estimated compatibility graph (provisional; not observed chemistry or passing data)."));
         Map<String, OptionalDouble> graphScores = new HashMap<>();
         for (String slot : formation.slots()) {
             graphScores.put(slot, selectedRoleScores.getOrDefault(slot, OptionalDouble.empty()));
@@ -570,34 +785,40 @@ public final class Main {
         int striker = formation.slots().indexOf("ST");
         List<Integer> reachableVertices = graph.bfs(goalkeeper);
         Set<Integer> reachable = new HashSet<>(reachableVertices);
-        out.println("Reachable from GK: " + formatSlots(formation, startingXI, reachableVertices, ", "));
+        int slotCount = formation.slots().size();
+        String reachText = reachableVertices.size() + "/" + slotCount + " players";
+        out.println("  Reachable from GK: " + (reachableVertices.size() == slotCount
+                ? ConsoleStyle.green(reachText + " ✓") : ConsoleStyle.yellow(reachText)));
 
         List<String> unreachableSlots = new ArrayList<>();
-        for (int index = 0; index < formation.slots().size(); index++) {
+        for (int index = 0; index < slotCount; index++) {
             if (!reachable.contains(index)) {
                 unreachableSlots.add(formatSlot(formation, startingXI, index));
             }
         }
-        out.println("Unreachable from GK: "
-                + (unreachableSlots.isEmpty() ? "none" : String.join(", ", unreachableSlots)));
+        if (unreachableSlots.isEmpty()) {
+            out.println("  Unreachable from GK: none");
+        } else {
+            out.println("  Unreachable from GK: " + ConsoleStyle.yellow(unreachableSlots.size() + " players"));
+            for (String unreachable : unreachableSlots) {
+                out.println("    - " + unreachable);
+            }
+        }
 
+        out.println();
         Optional<TacticalGraph.PathResult> route = graph.shortestPath(goalkeeper, striker);
         if (route.isEmpty()) {
-            out.println("No route from GK to ST in this estimated compatibility model.");
+            out.println(ConsoleStyle.yellow("  No route from GK to ST in this estimated compatibility model."));
         } else {
-            out.printf(Locale.ROOT, "Minimum-cost route GK -> ST: %s (cost %.1f).%n",
-                    formatSlots(formation, startingXI, route.orElseThrow().vertices(), " -> "),
-                    route.orElseThrow().cost());
+            out.printf(Locale.ROOT, "  Minimum-cost route GK -> ST (cost %.1f):%n", route.orElseThrow().cost());
+            boolean first = true;
+            for (int vertex : route.orElseThrow().vertices()) {
+                String slot = formation.slots().get(vertex);
+                Player player = startingXI.get(slot).orElseThrow();
+                out.printf("   %s %-4s %s%n", first ? " " : ConsoleStyle.red("↓"), slot, playerLabel(player));
+                first = false;
+            }
         }
-    }
-
-    private static String formatSlots(
-            Formation formation, StartingXI startingXI, List<Integer> vertices, String separator) {
-        List<String> names = new ArrayList<>();
-        for (int vertex : vertices) {
-            names.add(formatSlot(formation, startingXI, vertex));
-        }
-        return String.join(separator, names);
     }
 
     private static String formatSlot(Formation formation, StartingXI startingXI, int index) {
@@ -623,21 +844,22 @@ public final class Main {
                     metricText(player, "saves"), metricText(player, "cleanSheets"));
         }
         out.println("CS = clean sheets | - = unavailable");
-        out.println("For more stats, choose 6 from the main menu and enter a player ID.");
+        out.println("For more stats, choose 3 from the main menu and enter a player ID.");
         if (players.stream().anyMatch(player -> player.confirmedPositionTmTag().isPresent())) {
             out.println("* = optional position, accepted for this session (unverified)");
         }
     }
 
-    private static void showPlayerStats(Scanner in, PrintStream out, List<Player> players) {
+    /** Returns true when a player's stats were printed. */
+    private static boolean showPlayerStats(Scanner in, PrintStream out, List<Player> players) {
         if (players.isEmpty()) {
             out.println("No players found in the loaded file.");
-            return;
+            return false;
         }
         while (true) {
             String input = readLine(in, out, "Player ID (or M for main menu): ");
             if (input == null || "M".equalsIgnoreCase(input.trim())) {
-                return;
+                return false;
             }
             String id = input.trim();
             if (id.startsWith("#")) {
@@ -646,7 +868,7 @@ public final class Main {
             for (Player player : players) {
                 if (Integer.toString(player.id()).equals(id)) {
                     printPlayerStats(out, player);
-                    return;
+                    return true;
                 }
             }
             out.println("No player with that ID.");
@@ -760,7 +982,14 @@ public final class Main {
                 ? "4-3-3" : "4-2-3-1";
     }
 
-    private record CandidateChoice(CandidateOption candidate, boolean endOfInput, int lowerCutoff) {
+    private record CandidateChoice(CandidateOption candidate, boolean endOfInput, int lowerCutoff, boolean back) {
+        static CandidateChoice inputEnded() {
+            return new CandidateChoice(null, true, 0, false);
+        }
+
+        static CandidateChoice mainMenu() {
+            return new CandidateChoice(null, false, 0, false);
+        }
     }
 
     private record CandidateOption(Player player, OptionalDouble roleScore) {
