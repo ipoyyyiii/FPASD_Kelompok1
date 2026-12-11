@@ -79,7 +79,7 @@ public final class CataloguePositionReviewTest {
         try {
             List<Player> originalPlayers = PlayerCsv.loadCatalogue(file);
             assert originalPlayers.size() == 13;
-            String input = "5\ny\nn\n1\n1\n"
+            String input = "6\ny\nn\n1\n1\n"
                     + "201\n202\n205\n204\n206\n207\n208\n209\n210\n203\n211\n0\n";
             String output = run(input, originalPlayers);
 
@@ -117,7 +117,7 @@ public final class CataloguePositionReviewTest {
     private static void blankConfirmationDeclinesByDefault() throws IOException {
         List<Player> players = load(header()
                 + row(401, "Synthetic", "Optional", 900, "Left-Back", "Centre-Forward", "", "", "", ""));
-        String output = run("5\n\n0\n", players);
+        String output = run("6\n\n0\n", players);
 
         assert output.contains("Add mapped ST to #401 Synthetic Optional? [y/N]:");
         assert output.contains("declined by default");
@@ -129,7 +129,7 @@ public final class CataloguePositionReviewTest {
     private static void reviewEofDoesNotInferConsent() throws IOException {
         List<Player> players = load(header()
                 + row(501, "Synthetic", "EOF", 900, "Left-Back", "Centre-Forward", "", "", "", ""));
-        String output = run("5\n", players);
+        String output = run("6\n", players);
 
         assert output.contains("End of input. Review stopped; no confirmation was inferred.");
         assert output.contains("End of input. Exiting.");
@@ -146,12 +146,12 @@ public final class CataloguePositionReviewTest {
             assert !players.get(0).positionTmColumnPresent();
             String output = run("0\n", players);
             assert output.contains("Main menu");
-            assert !output.contains("5. Review optional player positions");
+            assert !output.contains("6. Review optional player positions");
             assert players.get(0).positions().equals(List.of("LB"));
 
             String cliOutput = invokeMain(new String[] {"--catalogue", file.toString()}, "4\n\n0\n");
             assert cliOutput.contains("No position_tm labels are available for review in the loaded player list.");
-            assert !cliOutput.contains("5. Review optional player positions");
+            assert !cliOutput.contains("6. Review optional player positions");
         } finally {
             Files.deleteIfExists(file);
         }
@@ -182,8 +182,8 @@ public final class CataloguePositionReviewTest {
         String hint = "4-2-3-1 needs two different defensive midfielders";
         assert output.contains(hint);
         assert output.indexOf(hint) < output.indexOf("Pick 1/11");
-        assert output.contains("option 5 to review #902 Synthetic Flexible as an optional DM");
-        assert !run("5\ny\n1\n2\nM\n0\n", players).contains(hint);
+        assert output.contains("option 6 to review #902 Synthetic Flexible as an optional DM");
+        assert !run("6\ny\n1\n2\nM\n0\n", players).contains(hint);
     }
 
     private static void preservesScoringDataAndLowMinuteRulesWhenCopyingPosition() throws IOException {

@@ -74,7 +74,19 @@ Script memakai snapshot pemain asli di `data/` secara otomatis. Untuk file lain:
 
 Script meng-compile `src/` ke `build/` terlebih dahulu, sehingga berjalan di Java 17 ke atas. Perintah `java src/Main.java` tidak dipakai karena menjalankan program multi-file langsung dari source baru didukung di Java 22.
 
-Alternatif tanpa script:
+### Windows
+
+Di Command Prompt atau PowerShell, dari folder proyek:
+
+```bat
+run.bat
+run.bat --catalogue path\ke\players.csv
+```
+
+`run.bat` mengubah console ke UTF-8 (`chcp 65001`) agar bingkai, bar Role Score, dan nama beraksen tampil benar. Warna dan clear screen otomatis aktif di Windows Terminal; di console lama set `RDTL_COLOR=1` untuk memaksanya. Jika bingkai atau bar masih tampil rusak, jalankan `set RDTL_ASCII=1` lalu `run.bat` untuk tampilan ASCII murni. Variabel `RDTL_ASCII=1` juga berlaku untuk `./run.sh`.
+
+### Tanpa script
+
 
 ```bash
 mkdir -p build
@@ -84,7 +96,21 @@ java -cp build Main --catalogue data/man-utd-pl-catalogue-2026-27-2026-12-02.csv
 
 Pastikan JDK tersedia (`java -version` dan `javac -version`). Aplikasi tidak memverifikasi asal, musim, tanggal pengambilan, atau izin penggunaan file secara otomatis. Tidak semua metrik yang dibutuhkan Role Score tersedia melalui adapter katalog.
 
-Di menu utama, pilih `1` untuk menyusun Starting XI, `2` untuk membuka tabel pemain, `3` lalu masukkan ID untuk melihat detail statistik per pemain, `4` untuk penjelasan data dan skor, atau `0` untuk keluar. Setelah tabel, statistik, atau info tampil, tekan Enter untuk kembali ke menu. Opsi `5` hanya muncul pada katalog tanpa daftar skuad pendamping, untuk meninjau posisi tambahan per pemain.
+### Menu utama
+
+| Opsi | Fungsi |
+|---|---|
+| `1` | Menyusun Starting XI (pilih formasi 4-3-3 atau 4-2-3-1). |
+| `2` | Tabel pemain, dikelompokkan per lini: Goalkeepers, Defenders, Midfielders, Forwards. |
+| `3` | Kartu statistik per pemain setelah memasukkan ID. |
+| `4` | Catatan data dan skor, dikelompokkan per topik. |
+| `5` | Melihat lagi Starting XI terakhir dan menyimpannya ke file teks. |
+| `6` | Meninjau posisi tambahan per pemain; hanya muncul pada katalog tanpa daftar skuad pendamping. |
+| `0` | Keluar. |
+
+Setelah tabel, statistik, atau info tampil, tekan Enter untuk kembali ke menu.
+
+Di opsi `5`, ketik `S` untuk menyimpan laporan Starting XI terakhir sebagai teks polos ke folder `hasil/`, misalnya `hasil/starting-xi-4-3-3-20261212-153000.txt`. Folder ini tidak ikut di-commit (ada di `.gitignore`). XI terakhir hanya diingat selama aplikasi berjalan; simpan ke file sebelum keluar jika ingin menyimpannya.
 
 Saat menyusun XI, aplikasi menggambar lapangan sesuai formasi sebelum setiap pilihan: slot yang sedang diisi ditandai `>LB<`, slot yang sudah terisi menampilkan nama pemain. Pada daftar kandidat, ketik ID seperti `412` atau `#412`. Perintah yang tersedia:
 

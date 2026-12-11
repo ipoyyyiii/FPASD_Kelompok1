@@ -112,7 +112,7 @@ public final class PlCatalogueCsvTest {
             assert players.get(4).position().equals("GK");
             assert formation.eligible(players.get(4), "GK");
 
-            String output = invokeMain(new String[] {"--catalogue", file.toString()}, "5\n0\n");
+            String output = invokeMain(new String[] {"--catalogue", file.toString()}, "6\n0\n");
             assert output.contains("position_detail=\"ST\" (tag blank)");
             assert output.contains("position_detail=\"DM\" (tag blank)");
             assert output.contains("position_detail=\"GK\" (tag blank)");
@@ -147,7 +147,7 @@ public final class PlCatalogueCsvTest {
                 line.matches("#101\\s+Andre, \"The Wall\" Onana\\s+-\\s+900\\s+0\\s+0\\s+23\\s+3"));
         assert !catalogueOutput.contains("position_detail=");
         assert !catalogueOutput.contains("opta_mins_played");
-        assert catalogueOutput.contains("5. Review optional player positions");
+        assert catalogueOutput.contains("6. Review optional player positions");
 
         String infoOutput = invokeMain(new String[] {"--catalogue", FIXTURE.toString()}, "4\n\n0\n");
         assert infoOutput.contains("caller-supplied CSV expected in pl-catalogue players.csv format");
@@ -209,7 +209,7 @@ public final class PlCatalogueCsvTest {
             assert !output.contains("Synthetic Loan");
             assert output.lines().anyMatch(line -> line.matches("#101\\s+Synthetic Flexible\\s+CM/DM\\s+330.*"));
             assert output.contains("FPL season minutes: unavailable");
-            assert !output.contains("5. Review optional player positions");
+            assert !output.contains("6. Review optional player positions");
             assert !output.contains("4-2-3-1 needs two different defensive midfielders");
             assert output.contains("Slot GK — 0 eligible candidate(s)");
 

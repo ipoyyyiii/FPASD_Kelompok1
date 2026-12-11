@@ -1,7 +1,11 @@
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -17,7 +21,10 @@ import java.util.Set;
 public final class Main {
     private static final int MINIMUM_MINUTES = 270;
     private static final int TOP_CANDIDATE_COUNT = 3;
-    private static final String REVIEW_OPTION = "5";
+    private static final String LAST_XI_OPTION = "5";
+    private static final String REVIEW_OPTION = "6";
+    private static final String EXPORT_DIR_PROPERTY = "rdtl.export.dir";
+    private static final int CARD_CELL = 34;
     private static final int BANNER_WIDTH = 42;
     private static final int PITCH_CELL = 16;
     private static final int PITCH_WIDTH = PITCH_CELL * 4;
@@ -74,6 +81,7 @@ public final class Main {
         out.printf(roster == null ? "%d players loaded%n" : "%d active squad players loaded%n",
                 currentPlayers.size());
         boolean canReviewPositionTm = hasPositionTmColumn(currentPlayers);
+        LastLineup[] lastLineup = new LastLineup[1];
         while (true) {
             out.println();
             out.println(sectionTitle("Main menu"));
@@ -81,6 +89,8 @@ public final class Main {
             out.println("  2. View player database");
             out.println("  3. View player stats by ID");
             out.println("  4. Data & scoring info");
+            out.println("  " + LAST_XI_OPTION + ". View last Starting XI"
+                    + (lastLineup[0] == null ? "" : " (" + formationName(lastLineup[0].formation()) + ")"));
             if (canReviewPositionTm) {
                 out.println("  " + REVIEW_OPTION + ". Review optional player positions");
             }
@@ -93,7 +103,7 @@ public final class Main {
 
             switch (choice.trim()) {
                 case "1" -> {
-                    if (!buildStartingXI(in, out, currentPlayers)) {
+                    if (!buildStartingXI(in, out, currentPlayers, lastLineup)) {
                         return;
                     }
                 }
@@ -110,6 +120,7 @@ public final class Main {
                     showInfo(out, currentPlayers, csvPath, catalogueMode, roster);
                     pause(in, out);
                 }
+                case LAST_XI_OPTION -> showLastLineup(in, out, lastLineup[0]);
                 case REVIEW_OPTION -> {
                     if (canReviewPositionTm) {
                         currentPlayers = reviewPositionTm(in, out, currentPlayers);
@@ -127,19 +138,18 @@ public final class Main {
     }
 
     private static void printBanner(PrintStream out) {
-        String line = "═".repeat(BANNER_WIDTH);
-        out.println(ConsoleStyle.red("╔" + line + "╗"));
-        out.println(ConsoleStyle.red("║") + ConsoleStyle.bold(center("RED DEVIL TACTICAL LAB", BANNER_WIDTH))
-                + ConsoleStyle.red("║"));
-        out.println(ConsoleStyle.red("║") + center("Manchester United Starting XI builder", BANNER_WIDTH)
-                + ConsoleStyle.red("║"));
-        out.println(ConsoleStyle.red("╚" + line + "╝"));
+        String line = ConsoleStyle.glyph("═", "=").repeat(BANNER_WIDTH);
+        String side = ConsoleStyle.red(ConsoleStyle.glyph("║", "|"));
+        out.println(ConsoleStyle.red(ConsoleStyle.glyph("╔", "+") + line + ConsoleStyle.glyph("╗", "+")));
+        out.println(side + ConsoleStyle.bold(center("RED DEVIL TACTICAL LAB", BANNER_WIDTH)) + side);
+        out.println(side + center("Manchester United Starting XI builder", BANNER_WIDTH) + side);
+        out.println(ConsoleStyle.red(ConsoleStyle.glyph("╚", "+") + line + ConsoleStyle.glyph("╝", "+")));
     }
 
     private static String sectionTitle(String title) {
         int side = Math.max(2, (BANNER_WIDTH + 2 - title.length() - 2) / 2);
-        return ConsoleStyle.red("─".repeat(side)) + " " + ConsoleStyle.bold(title) + " "
-                + ConsoleStyle.red("─".repeat(side));
+        String rule = ConsoleStyle.glyph("─", "-").repeat(side);
+        return ConsoleStyle.red(rule) + " " + ConsoleStyle.bold(title) + " " + ConsoleStyle.red(rule);
     }
 
     private static String roleName(String slot) {
@@ -164,7 +174,8 @@ public final class Main {
         readLine(in, out, "\nPress Enter to return to the main menu...");
     }
 
-    private static boolean buildStartingXI(Scanner in, PrintStream out, List<Player> players) {
+    private static boolean buildStartingXI(Scanner in, PrintStream out, List<Player> players,
+                                           LastLineup[] lastLineup) {
         Formation formation = chooseFormation(in, out);
         if (formation == null) {
             return true;
@@ -218,9 +229,9 @@ public final class Main {
                         formation, slot, playerIndex, fullCohortScores, minimumMinutes);
                 List<CandidateOption> availableCandidates = withoutSelected(rankedCandidates, startingXI);
 
-                out.printf("%n%s%n", ConsoleStyle.bold(String.format("Pick %d/%d — %s (%s)",
+                out.printf("%n%s%n", ConsoleStyle.bold(String.format("Pick %d/%d " + ConsoleStyle.glyph("—", "-") + " %s (%s)",
                         step + 1, slots.size(), slot, roleName(slot))));
-                out.printf(Locale.ROOT, "Slot %s — %d eligible candidate(s) at cutoff %d minutes.%n",
+                out.printf(Locale.ROOT, "Slot %s " + ConsoleStyle.glyph("—", "-") + " %d eligible candidate(s) at cutoff %d minutes.%n",
                         slot, availableCandidates.size(), minimumMinutes);
                 if (availableCandidates.isEmpty()) {
                     out.printf("No eligible unselected candidates can fill %s at cutoff %d minutes.%n",
@@ -266,7 +277,7 @@ public final class Main {
                     lastNotice = String.format("Selected %s for %s (RS unavailable).",
                             selected.player().name(), slot);
                 }
-                lastNotice = ConsoleStyle.green("✓ ") + lastNotice;
+                lastNotice = ConsoleStyle.green(ConsoleStyle.glyph("✓", "OK") + " ") + lastNotice;
                 out.println(lastNotice);
                 step++;
                 continue nextSlot;
@@ -277,7 +288,48 @@ public final class Main {
             out.print(ConsoleStyle.clearScreen());
         }
         reportStartingXI(out, formation, startingXI, selectedRoleScores);
+        lastLineup[0] = new LastLineup(formation, startingXI, Map.copyOf(selectedRoleScores), LocalDateTime.now());
+        out.println();
+        out.println(ConsoleStyle.dim("Tip: choose " + LAST_XI_OPTION
+                + " in the main menu to view this XI again or save it to a text file."));
         return true;
+    }
+
+    private static void showLastLineup(Scanner in, PrintStream out, LastLineup lineup) {
+        if (lineup == null) {
+            out.println(ConsoleStyle.yellow("No Starting XI has been built in this session yet. Choose 1 to build one."));
+            return;
+        }
+        reportStartingXI(out, lineup.formation(), lineup.startingXI(), lineup.roleScores());
+        String answer = readLine(in, out, "\nS = save to a text file, Enter = back to main menu: ");
+        if (answer == null || !"S".equalsIgnoreCase(answer.trim())) {
+            return;
+        }
+        try {
+            Path saved = exportLineup(lineup);
+            out.println(ConsoleStyle.green(ConsoleStyle.glyph("✓", "OK") + " Saved to " + saved));
+        } catch (IOException exception) {
+            out.println(ConsoleStyle.yellow("Could not save the file: " + exception.getMessage()));
+        }
+        pause(in, out);
+    }
+
+    /** Writes the plain-text report (no colour codes) to hasil/ or the rdtl.export.dir folder. */
+    private static Path exportLineup(LastLineup lineup) throws IOException {
+        String report = ConsoleStyle.plain(() -> {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            PrintStream text = new PrintStream(bytes, true, StandardCharsets.UTF_8);
+            text.println("Red Devil Tactical Lab - Starting XI");
+            text.println("Built: " + lineup.builtAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+            reportStartingXI(text, lineup.formation(), lineup.startingXI(), lineup.roleScores());
+            return bytes.toString(StandardCharsets.UTF_8);
+        });
+        Path folder = Path.of(System.getProperty(EXPORT_DIR_PROPERTY, "hasil"));
+        Files.createDirectories(folder);
+        String stamp = lineup.builtAt().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        Path file = folder.resolve("starting-xi-" + formationName(lineup.formation()) + "-" + stamp + ".txt");
+        Files.writeString(file, report, StandardCharsets.UTF_8);
+        return file.toAbsolutePath().normalize();
     }
 
     private static void warnAboutDefensiveMidfieldCoverage(
@@ -398,13 +450,23 @@ public final class Main {
                         : String.join("/", player.positions().stream().filter(tag -> !tag.isBlank()).toList()));
     }
 
+    /** "4-3-3    GK | LB LCB RCB RB | DM | LCM RCM | LW ST RW", read from the back line forward. */
+    private static String formationOutline(Formation formation) {
+        List<String> lines = new ArrayList<>();
+        List<List<String>> rows = formation.pitchRows();
+        for (int index = rows.size() - 1; index >= 0; index--) {
+            lines.add(String.join(" ", rows.get(index)));
+        }
+        return String.format("%-8s %s", formationName(formation), ConsoleStyle.dim(String.join(" | ", lines)));
+    }
+
     private static Formation chooseFormation(Scanner in, PrintStream out) {
         while (true) {
             out.println();
-            out.println("Choose formation");
-            out.println("1. 4-3-3");
-            out.println("2. 4-2-3-1");
-            out.println("M. Return to main menu");
+            out.println(sectionTitle("Choose formation"));
+            out.println("  1. " + formationOutline(Formation.of("4-3-3")));
+            out.println("  2. " + formationOutline(Formation.of("4-2-3-1")));
+            out.println("  M. Return to main menu");
             String choice = readLine(in, out, "Choose a formation: ");
             if (choice == null) {
                 out.println("End of input. Formation was not selected.");
@@ -805,7 +867,7 @@ public final class Main {
         Set<Integer> reachable = new HashSet<>(reachableVertices);
         String reachText = String.format("%d/11 posisi, termasuk GK", reachable.size());
         out.println("Terjangkau dari kiper : " + (reachable.size() == formation.slots().size()
-                ? ConsoleStyle.green(reachText + " ✓") : ConsoleStyle.yellow(reachText)));
+                ? ConsoleStyle.green(reachText + " " + ConsoleStyle.glyph("✓", "OK")) : ConsoleStyle.yellow(reachText)));
 
         List<String> unreachableSlots = new ArrayList<>();
         for (int index = 0; index < formation.slots().size(); index++) {
@@ -874,21 +936,55 @@ public final class Main {
             out.println("No players found in the loaded file.");
             return;
         }
-        String row = "%-7s %-31s %-12s %5s %5s %5s %5s %3s%n";
-        out.printf(row, "ID", "Player", "Position", "Min", "Goals", "xG", "Saves", "CS");
+        String row = "%-7s %-31s %-12s %5s %5s %5s %5s %3s";
+        out.println(ConsoleStyle.dim(String.format(row, "ID", "Player", "Position", "Min", "Goals", "xG",
+                "Saves", "CS")));
         out.println("-".repeat(80));
-        for (Player player : players) {
-            out.printf(row, "#" + player.id(), fitColumn(player.name(), 31),
-                    fitColumn(candidatePositionLabel(player), 12),
-                    player.hasMinutes() ? Integer.toString(player.minutes()) : "-",
-                    metricText(player, "goals"), metricText(player, "xG"),
-                    metricText(player, "saves"), metricText(player, "cleanSheets"));
+        Map<String, List<Player>> groups = new java.util.LinkedHashMap<>();
+        for (String group : List.of("Goalkeepers", "Defenders", "Midfielders", "Forwards", "Other")) {
+            groups.put(group, new ArrayList<>());
         }
+        for (Player player : players) {
+            groups.get(positionGroup(player.position())).add(player);
+        }
+        boolean first = true;
+        for (Map.Entry<String, List<Player>> group : groups.entrySet()) {
+            if (group.getValue().isEmpty()) {
+                continue;
+            }
+            if (!first) {
+                out.println();
+            }
+            first = false;
+            out.println(ConsoleStyle.red(group.getKey() + " (" + group.getValue().size() + ")"));
+            for (Player player : group.getValue()) {
+                String line = String.format(row, "#" + player.id(), fitColumn(player.name(), 31),
+                        fitColumn(candidatePositionLabel(player), 12),
+                        player.hasMinutes() ? Integer.toString(player.minutes()) : "-",
+                        metricText(player, "goals"), metricText(player, "xG"),
+                        metricText(player, "saves"), metricText(player, "cleanSheets"));
+                boolean played = player.hasMinutes() && player.minutes() > 0;
+                out.println(played ? line : ConsoleStyle.dim(line));
+            }
+        }
+        out.println("-".repeat(80));
         out.println("CS = clean sheets | - = unavailable");
+        out.println(ConsoleStyle.dim("Players without minutes are greyed out in colour mode and cannot join an XI."));
         out.println("For more stats, choose 3 from the main menu and enter a player ID.");
         if (players.stream().anyMatch(player -> player.confirmedPositionTmTag().isPresent())) {
             out.println("* = optional position, accepted for this session (unverified)");
         }
+    }
+
+    /** Database section for a primary position tag; wide midfielders sit with the wingers they cover. */
+    private static String positionGroup(String position) {
+        return switch (position.trim().toUpperCase(Locale.ROOT)) {
+            case "GK" -> "Goalkeepers";
+            case "LB", "RB", "CB", "LCB", "RCB", "LWB", "RWB" -> "Defenders";
+            case "DM", "CDM", "CM", "LCM", "RCM", "CAM", "AM" -> "Midfielders";
+            case "LW", "RW", "LM", "RM", "ST", "CF" -> "Forwards";
+            default -> "Other";
+        };
     }
 
     /** Returns true when a player's stats were printed. */
@@ -917,45 +1013,88 @@ public final class Main {
     }
 
     private static void printPlayerStats(PrintStream out, Player player) {
-        out.printf("%n#%d %s%n", player.id(), player.name());
-        out.println("Position: " + (player.positions().stream().allMatch(String::isBlank)
-                ? "unavailable" : candidatePositionLabel(player)));
+        int inner = CARD_CELL * 2 + 1;
+        String vertical = ConsoleStyle.glyph("│", "|");
+        String horizontal = ConsoleStyle.glyph("─", "-").repeat(inner + 2);
+        String top = ConsoleStyle.glyph("┌", "+") + horizontal + ConsoleStyle.glyph("┐", "+");
+        String divider = ConsoleStyle.glyph("├", "+") + horizontal + ConsoleStyle.glyph("┤", "+");
+        String bottom = ConsoleStyle.glyph("└", "+") + horizontal + ConsoleStyle.glyph("┘", "+");
+
+        String name = "#" + player.id() + " " + player.name();
+        String position = "Position: " + (player.positions().stream().allMatch(String::isBlank)
+                ? "unavailable" : candidatePositionLabel(player));
+        int nameWidth = Math.max(1, inner - position.length() - 1);
+        out.println();
+        out.println(ConsoleStyle.red(top));
+        out.println(cardLine(vertical, ConsoleStyle.bold(padRight(fitColumn(name, nameWidth), nameWidth))
+                + " " + position, nameWidth + 1 + position.length(), inner));
+
         boolean catalogue = player.scoringProfile() == Player.ScoringProfile.PL_CATALOGUE;
-        out.println(catalogue ? "\nFPL season totals" : "\nSeason totals");
-        out.printf("%s: %s%n", catalogue ? "FPL season minutes" : "Minutes",
-                player.hasMinutes() ? Integer.toString(player.minutes()) : "unavailable");
-        printStat(out, player, "Goals", "goals");
-        printStat(out, player, "Expected goals (xG)", "xG");
-        printStat(out, player, "Saves", "saves");
-        printStat(out, player, "Clean sheets", "cleanSheets");
+        List<String> season = new ArrayList<>();
+        season.add((catalogue ? "FPL season minutes" : "Minutes") + ": "
+                + (player.hasMinutes() ? Integer.toString(player.minutes()) : "unavailable"));
+        season.add(statCell(player, "Goals", "goals"));
+        season.add(statCell(player, "Expected goals (xG)", "xG"));
+        season.add(statCell(player, "Saves", "saves"));
+        season.add(statCell(player, "Clean sheets", "cleanSheets"));
+        printCardSection(out, catalogue ? "FPL season totals" : "Season totals", season,
+                vertical, divider, inner);
+
         if (catalogue) {
-            out.println("\nOpta totals from the catalogue");
-            printStat(out, player, "Opta minutes", "opta_mins_played");
-            printStat(out, player, "Goals", "opta_goals");
-            printStat(out, player, "Expected goals (xG)", "opta_xg");
-            printStat(out, player, "Shots on target", "opta_shots_on_target");
-            printStat(out, player, "Non-penalty goals", "opta_np_goals");
-            printStat(out, player, "Non-penalty shots on target", "opta_np_shots_on_target");
-            printStat(out, player, "Assists", "opta_assists");
-            printStat(out, player, "Open-play chances created", "opta_op_chances_created");
-            printStat(out, player, "Successful open-play crosses", "opta_successful_op_crosses");
-            printStat(out, player, "Successful passes", "opta_successful_passes");
-            printStat(out, player, "Progressive carries", "opta_progressive_carries");
-            printStat(out, player, "Aerial duels won", "opta_aerial_duels_won");
-            printStat(out, player, "Interceptions", "opta_interceptions");
-            printStat(out, player, "Recoveries", "opta_recoveries");
-            printStat(out, player, "Clearances", "opta_clearances");
+            List<String> opta = List.of(
+                    statCell(player, "Opta minutes", "opta_mins_played"),
+                    statCell(player, "Goals", "opta_goals"),
+                    statCell(player, "Expected goals (xG)", "opta_xg"),
+                    statCell(player, "Shots on target", "opta_shots_on_target"),
+                    statCell(player, "Non-penalty goals", "opta_np_goals"),
+                    statCell(player, "Non-penalty shots on target", "opta_np_shots_on_target"),
+                    statCell(player, "Assists", "opta_assists"),
+                    statCell(player, "Open-play chances created", "opta_op_chances_created"),
+                    statCell(player, "Successful open-play crosses", "opta_successful_op_crosses"),
+                    statCell(player, "Successful passes", "opta_successful_passes"),
+                    statCell(player, "Progressive carries", "opta_progressive_carries"),
+                    statCell(player, "Aerial duels won", "opta_aerial_duels_won"),
+                    statCell(player, "Interceptions", "opta_interceptions"),
+                    statCell(player, "Recoveries", "opta_recoveries"),
+                    statCell(player, "Clearances", "opta_clearances"));
+            printCardSection(out, "Opta totals from the catalogue", opta, vertical, divider, inner);
+        }
+        out.println(ConsoleStyle.red(bottom));
+    }
+
+    /** One card section: a heading, then "Label: value" cells two per line. */
+    private static void printCardSection(PrintStream out, String heading, List<String> cells,
+                                         String vertical, String divider, int inner) {
+        out.println(ConsoleStyle.red(divider));
+        out.println(cardLine(vertical, ConsoleStyle.bold(heading), heading.length(), inner));
+        for (int index = 0; index < cells.size(); index += 2) {
+            String left = padRight(cells.get(index), CARD_CELL);
+            String right = index + 1 < cells.size() ? cells.get(index + 1) : "";
+            String text = left + " " + right;
+            out.println(cardLine(vertical, text, text.length(), inner));
         }
     }
 
-    private static void printStat(PrintStream out, Player player, String label, String metric) {
+    /** Pads by visible length so colour codes inside the text never break the right border. */
+    private static String cardLine(String vertical, String text, int visibleLength, int inner) {
+        String border = ConsoleStyle.red(vertical);
+        return border + " " + text + " ".repeat(Math.max(0, inner - visibleLength)) + " " + border;
+    }
+
+    private static String statCell(Player player, String label, String metric) {
         String value = metricText(player, metric);
-        out.printf("%s: %s%n", label, value.equals("-") ? "unavailable" : value);
+        String cell = label + ": " + (value.equals("-") ? "unavailable" : value);
+        return fitColumn(cell, CARD_CELL);
+    }
+
+    private static String padRight(String text, int width) {
+        return text.length() >= width ? text : text + " ".repeat(width - text.length());
     }
 
     private static String fitColumn(String text, int width) {
         String line = text.replaceAll("\\p{Cntrl}", " ");
-        return line.length() <= width ? line : line.substring(0, width - 1) + "…";
+        return line.length() <= width ? line : line.substring(0, width - ConsoleStyle.glyph("…", "~").length())
+                + ConsoleStyle.glyph("…", "~");
     }
 
     private static String metricText(Player player, String metric) {
@@ -972,43 +1111,73 @@ public final class Main {
 
     private static void showInfo(PrintStream out, List<Player> players, Path csvPath,
                                  boolean catalogueMode, Path roster) {
-        out.println("\nData & scoring notes");
-        if (csvPath != null) {
-            out.println("CSV argument: " + csvPath);
-        }
-        if (roster != null) {
-            out.println("Active roster and supported positions: " + roster);
-            out.println("A player without snapshot minutes appears in the database but is not eligible for an XI.");
-        }
-        out.println("Provenance: caller-supplied players; source and snapshot are unverified.");
-        out.println("Role Scores and position mappings are provisional. Missing stats stay unavailable.");
-        out.println("Estimated fit is a model output; it does not measure on-field chemistry.");
-        out.println("Graph: average the two role scores; include a link at 40 or above, with cost 100 minus the estimate.");
         boolean catalogue = catalogueMode || (!players.isEmpty()
                 && players.get(0).scoringProfile() == Player.ScoringProfile.PL_CATALOGUE);
+        out.println();
+        out.println(sectionTitle("Data & scoring notes"));
+
+        List<String> source = new ArrayList<>();
+        if (csvPath != null) {
+            source.add("CSV argument: " + csvPath);
+        }
+        if (roster != null) {
+            source.add("Active roster and supported positions: " + roster);
+        }
+        source.add("Provenance: caller-supplied players; source and snapshot are unverified.");
         if (catalogue) {
-            out.println("Input: caller-supplied CSV expected in pl-catalogue players.csv format; "
-                    + "file identity, source, season, capture date, and reuse rights are not verified.");
-            out.println("The imported fields are not a comprehensive stat set. Blank or unsupported inputs remain missing.");
+            source.add("Input: caller-supplied CSV expected in pl-catalogue players.csv format.");
+            source.add("Its file identity, source, season, capture date, and reuse rights are not verified.");
+            source.add("The imported fields are not a comprehensive stat set. Blank or unsupported inputs remain missing.");
+        }
+        printInfoSection(out, "Data source", source);
+
+        List<String> squad = new ArrayList<>();
+        if (roster != null) {
+            squad.add("A player without snapshot minutes appears in the database but is not eligible for an XI.");
+        }
+        if (catalogue) {
             if (roster != null) {
-                out.println("Listed roster positions count for lineup eligibility; a slash separates supported positions.");
+                squad.add("Listed roster positions count for lineup eligibility; a slash separates supported positions.");
             } else if (hasPositionTmColumn(players)) {
-                out.println("Positions use proposed exact translations of position_detail labels; these do not verify "
-                        + "player versatility or slot eligibility.");
-                out.println("Raw position_tm labels are retained as unverified catalogue source labels; "
-                        + "review and confirm them per player to add eligibility.");
+                squad.add("Positions are proposed exact translations of position_detail labels.");
+                squad.add("These labels do not verify player versatility or slot eligibility.");
+                squad.add("Raw position_tm labels are retained as unverified catalogue source labels.");
+                squad.add("Review and confirm them per player (option " + REVIEW_OPTION + ") to add eligibility.");
             } else {
-                out.println("No position_tm labels are available for review in the loaded player list.");
+                squad.add("No position_tm labels are available for review in the loaded player list.");
             }
-            out.println("Proposed catalogue Role Score profile: mixed FPL goalkeeper and Opta outfield fields.");
-            out.println("FPL season_minutes remains the eligibility cutoff; GK per-90 uses it, while outfield per-90 "
-                    + "uses opta_mins_played only (no FPL-minute fallback).");
-            out.println("ST uses total opta_goals/opta_xg/opta_shots_on_target, not non-penalty substitutes; "
-                    + "opta_np_goals and opta_np_shots_on_target are explicitly non-penalty fields.");
-            out.println("Catalogue field definitions and weights are provisional; Opta provider semantics and reuse "
-                    + "rights are unverified; scores are not official ratings.");
+        }
+        printInfoSection(out, "Squad & positions", squad);
+
+        List<String> scoring = new ArrayList<>();
+        scoring.add("Role Scores and position mappings are provisional. Missing stats stay unavailable.");
+        if (catalogue) {
+            scoring.add("Proposed catalogue Role Score profile: mixed FPL goalkeeper and Opta outfield fields.");
+            scoring.add("FPL season_minutes remains the eligibility cutoff (default " + MINIMUM_MINUTES + " minutes).");
+            scoring.add("Per-90 rates: GK uses season_minutes; outfield per-90 uses opta_mins_played only "
+                    + "(no FPL-minute fallback).");
+            scoring.add("ST uses total opta_goals/opta_xg/opta_shots_on_target (penalties included).");
+            scoring.add("By contrast, opta_np_goals and opta_np_shots_on_target are explicitly non-penalty fields.");
+            scoring.add("Catalogue field definitions and weights are provisional; scores are not official ratings.");
+            scoring.add("Opta provider semantics and reuse rights are unverified.");
         } else {
-            out.println("Canonical Role Score profile remains in effect for canonical CSV and synthetic players.");
+            scoring.add("Canonical Role Score profile remains in effect for canonical CSV and synthetic players.");
+        }
+        printInfoSection(out, "Role Score (RS)", scoring);
+
+        printInfoSection(out, "Compatibility graph", List.of(
+                "Estimated fit is a model output; it does not measure on-field chemistry.",
+                "Graph: average the two role scores; include a link at 40 or above, with cost 100 minus the estimate."));
+    }
+
+    private static void printInfoSection(PrintStream out, String heading, List<String> items) {
+        if (items.isEmpty()) {
+            return;
+        }
+        out.println();
+        out.println(ConsoleStyle.bold(heading));
+        for (String item : items) {
+            out.println("  " + ConsoleStyle.glyph("•", "-") + " " + item);
         }
     }
 
@@ -1021,6 +1190,10 @@ public final class Main {
     private static String formationName(Formation formation) {
         return formation.slots().contains("DM")
                 ? "4-3-3" : "4-2-3-1";
+    }
+
+    private record LastLineup(Formation formation, StartingXI startingXI,
+                              Map<String, OptionalDouble> roleScores, LocalDateTime builtAt) {
     }
 
     private record CandidateChoice(CandidateOption candidate, boolean endOfInput, int lowerCutoff, boolean back) {

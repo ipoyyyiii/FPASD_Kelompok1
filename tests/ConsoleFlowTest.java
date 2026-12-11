@@ -38,7 +38,93 @@ public class ConsoleFlowTest {
         explainsWhyATypedIdCannotFillTheSlot();
         drawsThePitchWithTheCurrentSlotAndSelections();
         pausesAfterViewsAndUsesZeroToExit();
+        viewsAndExportsTheLastStartingXi();
+        groupsTheDatabaseByLineAndOutlinesFormations();
+        showsPlayerStatsAsACardAndInfoAsSections();
         System.out.println("ConsoleFlowTest PASS");
+    }
+
+    private static void viewsAndExportsTheLastStartingXi() {
+        List<Player> players = syntheticPlayers();
+        List<Player> centreBacks = byPosition(players, "CB");
+        String buildXi = "1\n1\n" + idAt(players, "GK", 3) + "\n" + idAt(players, "LWB", 2) + "\n"
+                + centreBacks.get(3).id() + "\n" + centreBacks.get(2).id() + "\n"
+                + idAt(players, "RWB", 2) + "\nA\n" + idAt(players, "CDM", 5) + "\nA\n"
+                + idAt(players, "CM", 3) + "\n" + idAt(players, "CM", 2) + "\n"
+                + idAt(players, "LM", 2) + "\n" + idAt(players, "CF", 2) + "\n"
+                + idAt(players, "RM", 2) + "\n";
+        try {
+            java.nio.file.Path folder = java.nio.file.Files.createTempDirectory("rdtl-export");
+            System.setProperty("rdtl.export.dir", folder.toString());
+            try {
+                String output = run("5\n" + buildXi + "5\nS\n\n0\n", players);
+                assert output.contains("No Starting XI has been built in this session yet.");
+                assert output.contains("Tip: choose 5 in the main menu");
+                assert output.contains("5. View last Starting XI (4-3-3)");
+                assert count(output, "STARTING XI ANDA") == 2 : "Built once, viewed once";
+                assert output.contains("Saved to " + folder.toAbsolutePath().normalize());
+
+                List<java.nio.file.Path> files;
+                try (var listing = java.nio.file.Files.list(folder)) {
+                    files = listing.toList();
+                }
+                assert files.size() == 1 : files;
+                String name = files.get(0).getFileName().toString();
+                assert name.startsWith("starting-xi-4-3-3-") && name.endsWith(".txt") : name;
+                String saved = java.nio.file.Files.readString(files.get(0), StandardCharsets.UTF_8);
+                assert saved.startsWith("Red Devil Tactical Lab - Starting XI");
+                assert saved.contains("STARTING XI ANDA") && saved.contains("RUTE BIAYA MINIMUM - DIJKSTRA");
+                assert assertDistinctRowsIn(saved);
+                assert !saved.contains("\033") : "The saved file must be plain text";
+                for (java.nio.file.Path file : files) {
+                    java.nio.file.Files.delete(file);
+                }
+                java.nio.file.Files.delete(folder);
+            } finally {
+                System.clearProperty("rdtl.export.dir");
+            }
+        } catch (java.io.IOException exception) {
+            throw new AssertionError(exception);
+        }
+
+        String withoutSaving = run(buildXi + "5\n\n0\n", players);
+        assert !withoutSaving.contains("Saved to") : "Enter alone must not write a file";
+        assert withoutSaving.contains("Goodbye.");
+    }
+
+    private static boolean assertDistinctRowsIn(String text) {
+        assertDistinctSelectionRows(text);
+        return true;
+    }
+
+    private static void groupsTheDatabaseByLineAndOutlinesFormations() {
+        String database = run("2\n\n0\n", syntheticPlayers());
+        assertOrdered(database, "Goalkeepers (4)", "Defenders (10)", "Midfielders (13)", "Forwards (9)");
+        assert !database.contains("Other (") : "Every synthetic position belongs to a line";
+        int defenders = database.indexOf("Defenders (10)");
+        assert database.indexOf("Synthetic LWB 1") > defenders;
+        assert database.indexOf("Synthetic GK 4") < defenders;
+
+        String formations = run("1\nM\n0\n", syntheticPlayers());
+        assert formations.contains("1. 4-3-3    GK | LB LCB RCB RB | DM | LCM RCM | LW ST RW");
+        assert formations.contains("2. 4-2-3-1  GK | LB LCB RCB RB | DM1 DM2 | LW CAM RW | ST");
+    }
+
+    private static void showsPlayerStatsAsACardAndInfoAsSections() {
+        Player keeper = byPosition(syntheticPlayers(), "GK").get(0);
+        String card = run("3\n" + keeper.id() + "\n\n0\n", syntheticPlayers());
+        assert card.contains("┌") && card.contains("└");
+        assert card.contains("#" + keeper.id() + " Synthetic GK 1");
+        assert card.contains("Position: GK");
+        assert card.contains("Season totals");
+        assert card.contains("Minutes: 900");
+        int widths = (int) card.lines().filter(line -> line.startsWith("│") || line.startsWith("┌")
+                || line.startsWith("├") || line.startsWith("└")).mapToInt(String::length).distinct().count();
+        assert widths == 1 : "Every card line must share one width";
+
+        String info = run("4\n\n0\n", syntheticPlayers());
+        assertOrdered(info, "Data & scoring notes", "Data source", "Role Score (RS)", "Compatibility graph");
+        assert info.contains("  • Provenance: caller-supplied players; source and snapshot are unverified.");
     }
 
     private static void undoesThePreviousPickAndFreesThePlayer() {
