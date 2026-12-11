@@ -95,11 +95,11 @@ public final class CataloguePositionReviewTest {
             assert output.contains("No extra candidate: mapped tag is already in this player's positions.");
             assert output.contains("declined for #204");
             assert output.contains("Formation: 4-3-3");
-            assert output.contains("Starting XI complete: 11 distinct players");
+            assert output.contains("STARTING XI ANDA");
             assert squash(output).contains("#203 Synthetic Alternative Forward LB+ST* 900 RS");
-            assert squash(output).contains(" ST #203 Synthetic Alternative Forward LB+ST* RS 50.0");
+            assert squash(output).contains(" ST #203 Synthetic Alternative Forward LB+ST* 50.0");
             assert output.contains("* = optional position, accepted for this session (unverified)");
-            assert squash(output).contains(" RCB #204 Synthetic Declined Fullback CB RS unavailable");
+            assert squash(output).contains(" RCB #204 Synthetic Declined Fullback CB N/A");
             assert !output.contains("CB+RB*");
             assertDistinctXI(output);
 
@@ -122,7 +122,7 @@ public final class CataloguePositionReviewTest {
         assert output.contains("Add mapped ST to #401 Synthetic Optional? [y/N]:");
         assert output.contains("declined by default");
         assert !output.contains("User confirmed extra eligible tag");
-        assert !output.contains("Starting XI complete");
+        assert !output.contains("STARTING XI ANDA");
         assert players.get(0).positions().equals(List.of("LB"));
     }
 
@@ -133,7 +133,7 @@ public final class CataloguePositionReviewTest {
 
         assert output.contains("End of input. Review stopped; no confirmation was inferred.");
         assert output.contains("End of input. Exiting.");
-        assert !output.contains("Starting XI complete");
+        assert !output.contains("STARTING XI ANDA");
         assert players.get(0).positions().equals(List.of("LB"));
     }
 
@@ -311,27 +311,16 @@ public final class CataloguePositionReviewTest {
         return text.replaceAll(" {2,}", " ");
     }
 
-    /** Rows of the first "Selected XI" table as {slot, playerId, roleScoreText}. */
+    /** Rows of the "STARTING XI ANDA" table as {slot, playerId, roleScoreText}. */
     private static List<String[]> selectedRows(String output) {
         List<String[]> rows = new java.util.ArrayList<>();
-        boolean inTable = false;
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(
+                "^(?:Kiper|Belakang|Tengah|Depan)?\\s+(\\w+)\\s+#(\\d+)\\s+.*?\\s+(N/A|\\d+\\.\\d+)(?:\\s+[█░]+)?$");
         for (String line : output.split("\\R")) {
-            if (line.contains(" Selected XI ")) {
-                inTable = true;
-                continue;
+            java.util.regex.Matcher match = pattern.matcher(line);
+            if (match.matches()) {
+                rows.add(new String[] {match.group(1), match.group(2), match.group(3)});
             }
-            if (!inTable) {
-                continue;
-            }
-            if (line.trim().startsWith("Average RS")) {
-                break;
-            }
-            String[] tokens = line.trim().split(" +");
-            if (tokens.length < 2 || !tokens[1].startsWith("#")) {
-                continue;
-            }
-            String score = line.substring(line.indexOf("RS ") + 3).trim().split(" ")[0];
-            rows.add(new String[] {tokens[0], tokens[1].substring(1), score});
         }
         return rows;
     }

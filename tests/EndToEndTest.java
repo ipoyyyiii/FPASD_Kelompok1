@@ -58,27 +58,25 @@ public final class EndToEndTest {
         String output = bytes.toString(StandardCharsets.UTF_8);
 
         assert output.contains("Formation: " + formation);
-        assert output.contains("Starting XI complete: 11 distinct players");
-        assert output.contains("Estimated compatibility graph (provisional; not observed chemistry");
-        assert output.contains("Reachable from GK: 11/11 players");
-        assert output.contains("Unreachable from GK: none");
-        assert output.contains("Minimum-cost route GK -> ST (cost 50.0):");
+        assert output.contains("STARTING XI ANDA");
+        assert output.contains("Catatan: simulasi koneksi, bukan prediksi alur umpan atau chemistry nyata.");
+        assert output.contains("Terjangkau dari kiper : 11/11 posisi, termasuk GK");
+        assert output.contains("Tidak terjangkau     : Tidak ada");
+        assert output.contains("Total biaya model: 50.0");
+        List<String> routeSlots = new ArrayList<>();
+        for (String stop : expectedRoute) {
+            routeSlots.add(stop.substring(0, stop.indexOf(' ')));
+        }
+        assert output.contains(String.join(" -> ", routeSlots)) : routeSlots;
         assert !output.contains("observed chemistry:");
         assert !output.contains("FTS");
 
-        // The route is printed one stop per line, in order, after its heading.
+        // The route is also printed as numbered stops, one per line, in order.
         List<String> routeLines = new ArrayList<>();
-        boolean inRoute = false;
-        for (String line : output.split("\\R")) {
-            if (line.contains("Minimum-cost route GK -> ST")) {
-                inRoute = true;
-                continue;
-            }
-            if (inRoute) {
-                if (line.isBlank()) {
-                    break;
-                }
-                routeLines.add(line.replace("↓", "").trim().replaceAll(" +", " "));
+        String routeSection = output.substring(output.indexOf("RUTE BIAYA MINIMUM - DIJKSTRA"));
+        for (String line : routeSection.split("\\R")) {
+            if (line.matches("^\\d+\\. .*")) {
+                routeLines.add(line.replaceFirst("^\\d+\\. ", "").replaceAll(" +", " "));
             }
         }
         assert routeLines.equals(expectedRoute) : routeLines;
@@ -107,32 +105,21 @@ public final class EndToEndTest {
             assert rows.stream().anyMatch(row -> row[0].equals(selection.getKey())
                     && row[1].equals(Integer.toString(selection.getValue()))) : selection;
         }
-        assert output.contains("Average RS: 90.9 (all 11 players)");
+        assert output.contains("Rata-rata RS: 90.9 (11 dari 11 pemain memiliki skor)");
         // Selected non-ST scores are 100: their edges cost 0; the final 100/0
         // compatibility edge costs 100 - ((100 + 0) / 2) = 50.
     }
 
-    /** Rows of the "Selected XI" table as {slot, playerId, roleScoreText}. */
+    /** Rows of the "STARTING XI ANDA" table as {slot, playerId, roleScoreText}. */
     private static List<String[]> selectedRows(String output) {
         List<String[]> rows = new ArrayList<>();
-        boolean inTable = false;
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(
+                "^(?:Kiper|Belakang|Tengah|Depan)?\\s+(\\w+)\\s+#(\\d+)\\s+.*?\\s+(N/A|\\d+\\.\\d+)(?:\\s+[█░]+)?$");
         for (String line : output.split("\\R")) {
-            if (line.contains(" Selected XI ")) {
-                inTable = true;
-                continue;
+            java.util.regex.Matcher match = pattern.matcher(line);
+            if (match.matches()) {
+                rows.add(new String[] {match.group(1), match.group(2), match.group(3)});
             }
-            if (!inTable) {
-                continue;
-            }
-            if (line.trim().startsWith("Average RS")) {
-                break;
-            }
-            String[] tokens = line.trim().split(" +");
-            if (tokens.length < 2 || !tokens[1].startsWith("#")) {
-                continue;
-            }
-            String score = line.substring(line.indexOf("RS ") + 3).trim().split(" ")[0];
-            rows.add(new String[] {tokens[0], tokens[1].substring(1), score});
         }
         return rows;
     }

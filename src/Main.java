@@ -23,6 +23,7 @@ public final class Main {
     private static final int PITCH_WIDTH = PITCH_CELL * 4;
     private static final int POSITION_WIDTH = 12;
     private static final int MAX_PLAYER_LABEL = 36;
+    private static final int REPORT_WIDTH = 72;
 
     private Main() {
     }
@@ -736,46 +737,63 @@ public final class Main {
         }
 
         out.println();
-        out.println(ConsoleStyle.green("✓ Starting XI complete: 11 distinct players (all choices made manually)."));
+        out.println(ConsoleStyle.red("=".repeat(REPORT_WIDTH)));
+        out.println(ConsoleStyle.bold("STARTING XI ANDA"));
+        out.printf("Formasi %s | 11/11 pemain berbeda | Dipilih manual%n", formationName(formation));
+        out.println(ConsoleStyle.red("=".repeat(REPORT_WIDTH)));
         printPitch(out, formation, startingXI, null);
-
         out.println();
-        out.println(sectionTitle("Selected XI"));
+
+        // 4-2-3-1 lists CAM before the wingers so each line group stays together.
+        List<String> displaySlots = formation.slots().contains("CAM")
+                ? List.of("GK", "LB", "LCB", "RCB", "RB", "DM1", "DM2", "CAM", "LW", "RW", "ST")
+                : formation.slots();
         List<Player> lineup = new ArrayList<>();
-        for (String slot : formation.slots()) {
+        for (String slot : displaySlots) {
             lineup.add(startingXI.get(slot).orElseThrow());
         }
         int labelWidth = playerLabelWidth(lineup);
-        out.println(ConsoleStyle.dim(String.format("  %-4s %-" + labelWidth + "s %-" + POSITION_WIDTH + "s %s",
-                "Slot", "Player", "Position", "Role Score")));
+        String row = "%-8s %-5s %-" + labelWidth + "s %-" + POSITION_WIDTH + "s %s%n";
+        out.print(ConsoleStyle.dim(String.format(row, "Lini", "Slot", "Pemain", "Posisi", "Role Score")));
+        out.println("-".repeat(REPORT_WIDTH));
+        String previousLine = "";
         double total = 0.0;
         int scored = 0;
-        for (String slot : formation.slots()) {
+        for (String slot : displaySlots) {
             Player player = startingXI.get(slot).orElseThrow();
             OptionalDouble score = selectedRoleScores.getOrDefault(slot, OptionalDouble.empty());
             if (score.isPresent()) {
                 total += score.getAsDouble();
                 scored++;
             }
-            out.printf("  %-4s %-" + labelWidth + "s %-" + POSITION_WIDTH + "s %s%n",
-                    slot, fitColumn(playerLabel(player), labelWidth),
-                    fitColumn(candidatePositionLabel(player), POSITION_WIDTH),
-                    ConsoleStyle.roleScoreCell(score));
+            String line = switch (slot) {
+                case "GK" -> "Kiper";
+                case "LB", "LCB", "RCB", "RB" -> "Belakang";
+                case "DM", "DM1", "DM2", "LCM", "RCM", "CAM" -> "Tengah";
+                default -> "Depan";
+            };
+            if (!line.equals(previousLine) && !previousLine.isEmpty()) {
+                out.println();
+            }
+            out.printf(row, line.equals(previousLine) ? "" : line, slot,
+                    fitColumn(playerLabel(player), labelWidth),
+                    fitColumn(candidatePositionLabel(player), POSITION_WIDTH), reportScoreCell(score));
+            previousLine = line;
         }
+        out.println("-".repeat(REPORT_WIDTH));
         if (scored == 0) {
-            out.println("  Average RS: unavailable (no selected player has a Role Score)");
+            out.println("Rata-rata RS: N/A (tidak ada pemain dengan Role Score)");
         } else {
             double average = total / scored;
-            String scope = scored == formation.slots().size() ? "all 11 players"
-                    : scored + " of 11 players with a Role Score";
-            out.println("  Average RS: " + ConsoleStyle.byScore(average,
-                    String.format(Locale.ROOT, "%.1f", average)) + " (" + scope + ")");
+            out.println("Rata-rata RS: " + ConsoleStyle.byScore(average, String.format(Locale.ROOT, "%.1f", average))
+                    + String.format(" (%d dari 11 pemain memiliki skor)", scored));
         }
+        out.println(ConsoleStyle.dim("Role Score: estimasi kecocokan pemain untuk posisi yang dipilih."));
+        out.println(ConsoleStyle.dim("N/A: data tidak cukup untuk menghitung skor; bukan berarti nol."));
 
         out.println();
-        out.println(sectionTitle("Compatibility graph"));
-        out.println(ConsoleStyle.dim(
-                "Estimated compatibility graph (provisional; not observed chemistry or passing data)."));
+        out.println(ConsoleStyle.bold("KONEKSI ANTARPOSISI - BFS"));
+        out.println("-".repeat(REPORT_WIDTH));
         Map<String, OptionalDouble> graphScores = new HashMap<>();
         for (String slot : formation.slots()) {
             graphScores.put(slot, selectedRoleScores.getOrDefault(slot, OptionalDouble.empty()));
@@ -785,40 +803,63 @@ public final class Main {
         int striker = formation.slots().indexOf("ST");
         List<Integer> reachableVertices = graph.bfs(goalkeeper);
         Set<Integer> reachable = new HashSet<>(reachableVertices);
-        int slotCount = formation.slots().size();
-        String reachText = reachableVertices.size() + "/" + slotCount + " players";
-        out.println("  Reachable from GK: " + (reachableVertices.size() == slotCount
+        String reachText = String.format("%d/11 posisi, termasuk GK", reachable.size());
+        out.println("Terjangkau dari kiper : " + (reachable.size() == formation.slots().size()
                 ? ConsoleStyle.green(reachText + " ✓") : ConsoleStyle.yellow(reachText)));
 
         List<String> unreachableSlots = new ArrayList<>();
-        for (int index = 0; index < slotCount; index++) {
+        for (int index = 0; index < formation.slots().size(); index++) {
             if (!reachable.contains(index)) {
                 unreachableSlots.add(formatSlot(formation, startingXI, index));
             }
         }
         if (unreachableSlots.isEmpty()) {
-            out.println("  Unreachable from GK: none");
+            out.println("Tidak terjangkau     : Tidak ada");
+            out.println("Seluruh posisi terhubung ke kiper dalam model estimasi ini.");
         } else {
-            out.println("  Unreachable from GK: " + ConsoleStyle.yellow(unreachableSlots.size() + " players"));
-            for (String unreachable : unreachableSlots) {
-                out.println("    - " + unreachable);
+            out.println(ConsoleStyle.yellow("Tidak terjangkau:"));
+            for (String slot : unreachableSlots) {
+                out.println("- " + slot);
             }
+            out.println("Koneksi dapat terputus karena skor N/A atau estimasi di bawah ambang 40.");
         }
 
         out.println();
+        out.println(ConsoleStyle.bold("RUTE BIAYA MINIMUM - DIJKSTRA"));
+        out.println("-".repeat(REPORT_WIDTH));
         Optional<TacticalGraph.PathResult> route = graph.shortestPath(goalkeeper, striker);
         if (route.isEmpty()) {
-            out.println(ConsoleStyle.yellow("  No route from GK to ST in this estimated compatibility model."));
+            out.println(ConsoleStyle.yellow("Rute GK -> ST tidak ditemukan dalam model estimasi ini."));
         } else {
-            out.printf(Locale.ROOT, "  Minimum-cost route GK -> ST (cost %.1f):%n", route.orElseThrow().cost());
-            boolean first = true;
-            for (int vertex : route.orElseThrow().vertices()) {
-                String slot = formation.slots().get(vertex);
-                Player player = startingXI.get(slot).orElseThrow();
-                out.printf("   %s %-4s %s%n", first ? " " : ConsoleStyle.red("↓"), slot, playerLabel(player));
-                first = false;
+            TacticalGraph.PathResult path = route.orElseThrow();
+            List<String> slots = new ArrayList<>();
+            for (int vertex : path.vertices()) {
+                slots.add(formation.slots().get(vertex));
             }
+            out.println(String.join(" -> ", slots));
+            out.println();
+            int step = 1;
+            for (int vertex : path.vertices()) {
+                String slot = formation.slots().get(vertex);
+                out.printf("%d. %-4s %s%n", step++, slot, playerLabel(startingXI.get(slot).orElseThrow()));
+            }
+            out.printf(Locale.ROOT, "%nTotal biaya model: %s%n",
+                    ConsoleStyle.bold(String.format(Locale.ROOT, "%.1f", path.cost())));
+            out.println("Biaya = jumlah (100 - estimasi kompatibilitas) sepanjang rute.");
+            out.println("Dijkstra memilih rute dengan total biaya paling rendah.");
         }
+        out.println();
+        out.println(ConsoleStyle.dim("Catatan: simulasi koneksi, bukan prediksi alur umpan atau chemistry nyata."));
+    }
+
+    /** Report score cell: "50.0  █████░░░░░", coloured by band, or "N/A" when unscored. */
+    private static String reportScoreCell(OptionalDouble score) {
+        if (score.isEmpty()) {
+            return ConsoleStyle.dim("N/A");
+        }
+        double value = score.getAsDouble();
+        String number = String.format(Locale.ROOT, "%-5s", String.format(Locale.ROOT, "%.1f", value));
+        return ConsoleStyle.byScore(value, number + " " + ConsoleStyle.bar(value));
     }
 
     private static String formatSlot(Formation formation, StartingXI startingXI, int index) {
