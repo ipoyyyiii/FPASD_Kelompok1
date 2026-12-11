@@ -95,11 +95,11 @@ public final class CataloguePositionReviewTest {
             assert output.contains("No extra candidate: mapped tag is already in this player's positions.");
             assert output.contains("declined for #204");
             assert output.contains("Formation: 4-3-3");
-            assert output.contains("Starting XI complete: 11 distinct players");
+            assert output.contains("STARTING XI ANDA");
             assert output.contains("#203 Synthetic Alternative Forward (LB+ST*, 900 minutes)");
-            assert output.contains("ST -> #203 Synthetic Alternative Forward (LB+ST*), RS 50.0");
+            assert output.matches("(?s).*ST\\s+#203\\s+Synthetic Alternative Forward\\s+50.0.*");
             assert output.contains("* = optional position, accepted for this session (unverified)");
-            assert output.contains("RCB -> #204 Synthetic Declined Fullback (CB), RS unavailable");
+            assert output.matches("(?s).*RCB\\s+#204\\s+Synthetic Declined Fullback\\s+N/A.*");
             assert !output.contains("CB+RB*");
             assertDistinctXI(output);
 
@@ -122,7 +122,7 @@ public final class CataloguePositionReviewTest {
         assert output.contains("Add mapped ST to #401 Synthetic Optional? [y/N]:");
         assert output.contains("declined by default");
         assert !output.contains("User confirmed extra eligible tag");
-        assert !output.contains("Starting XI complete");
+        assert !output.contains("STARTING XI ANDA");
         assert players.get(0).positions().equals(List.of("LB"));
     }
 
@@ -133,7 +133,7 @@ public final class CataloguePositionReviewTest {
 
         assert output.contains("End of input. Review stopped; no confirmation was inferred.");
         assert output.contains("End of input. Exiting.");
-        assert !output.contains("Starting XI complete");
+        assert !output.contains("STARTING XI ANDA");
         assert players.get(0).positions().equals(List.of("LB"));
     }
 
@@ -301,14 +301,12 @@ public final class CataloguePositionReviewTest {
         java.util.Set<Integer> ids = new java.util.HashSet<>();
         int rows = 0;
         for (String line : output.split("\\R")) {
-            int marker = line.indexOf(" -> #");
-            if (marker < 0) {
+            java.util.regex.Matcher match = java.util.regex.Pattern.compile(
+                    "^(?:Kiper|Belakang|Tengah|Depan)?\\s+(\\w+)\\s+#(\\d+)\\s+.*\\s+(?:N/A|[0-9]+\\.[0-9]+)$").matcher(line);
+            if (!match.matches()) {
                 continue;
             }
-            int idStart = marker + " -> #".length();
-            int idEnd = line.indexOf(' ', idStart);
-            assert idEnd > idStart : line;
-            ids.add(Integer.parseInt(line.substring(idStart, idEnd)));
+            ids.add(Integer.parseInt(match.group(2)));
             rows++;
         }
         assert rows == 11 : "expected 11 XI rows, found " + rows;

@@ -57,11 +57,13 @@ public final class EndToEndTest {
         String output = bytes.toString(StandardCharsets.UTF_8);
 
         assert output.contains("Formation: " + formation);
-        assert output.contains("Starting XI complete: 11 distinct players");
-        assert output.contains("Estimated compatibility graph (provisional; not observed chemistry");
-        assert output.contains("Reachable from GK:");
-        assert output.contains("Unreachable from GK: none");
-        assert output.contains("Minimum-cost route GK -> ST: " + expectedRoute + " (cost 50.0).");
+        assert output.contains("STARTING XI ANDA");
+        assert output.contains("Catatan: simulasi koneksi");
+        assert output.contains("Terjangkau dari kiper :");
+        assert output.contains("Tidak terjangkau     : Tidak ada");
+        assert output.contains("Total biaya model: 50.0");
+        String compactRoute = expectedRoute.replaceAll(" \\([^)]*\\)", "");
+        assert output.contains(compactRoute);
         assert !output.contains("observed chemistry:");
         assert !output.contains("FTS");
 
@@ -69,15 +71,14 @@ public final class EndToEndTest {
         int selectedRows = 0;
         int candidateLists = 0;
         for (String line : output.split("\\R")) {
-            int marker = line.indexOf(" -> #");
-            if (marker >= 0) {
-                int idStart = marker + " -> #".length();
-                int idEnd = line.indexOf(' ', idStart);
-                assert idEnd > idStart : line;
-                selectedIds.add(Integer.parseInt(line.substring(idStart, idEnd)));
-                String slot = line.substring(0, marker);
-                String score = line.substring(line.lastIndexOf(", RS ") + ", RS ".length());
-                assert score.equals(slot.equals("ST") ? "0.0" : "100.0") : line;
+            Matcher row = Pattern.compile(
+                    "^(?:Kiper|Belakang|Tengah|Depan)?\\s+(\\w+)\\s+#(\\d+)\\s+.*\\s+([0-9]+\\.[0-9]+)$").matcher(line);
+            if (row.matches()) {
+                String slot = row.group(1);
+                int id = Integer.parseInt(row.group(2));
+                assert expectedIds.get(slot) == id : line;
+                selectedIds.add(id);
+                assert row.group(3).equals(slot.equals("ST") ? "0.0" : "100.0") : line;
                 selectedRows++;
             }
             if (line.startsWith("Showing ")) {
@@ -91,13 +92,6 @@ public final class EndToEndTest {
         assert selectedRows == 11 : "expected 11 selected rows, got " + selectedRows;
         assert candidateLists == 11 : "expected one candidate list per slot, got " + candidateLists;
         assert selectedIds.size() == 11 : "selected player IDs must be unique";
-        for (Map.Entry<String, Integer> selection : expectedIds.entrySet()) {
-            assert output.contains(selection.getKey() + " -> #" + selection.getValue() + " ")
-                    : selection;
-        }
-
-        assert output.contains("GK -> #101 Synthetic GK High (GK), RS 100.0");
-        assert output.contains("ST -> #170 Synthetic ST Low (ST), RS 0.0");
         // Selected non-ST scores are 100: their edges cost 0; the final 100/0
         // compatibility edge costs 100 - ((100 + 0) / 2) = 50.
     }

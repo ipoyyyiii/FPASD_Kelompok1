@@ -547,20 +547,43 @@ public final class Main {
         }
 
         out.println();
-        out.println("Starting XI complete: 11 distinct players (all choices made manually).");
-        out.println("Selected XI:");
-        for (String slot : formation.slots()) {
+        out.println("=".repeat(72));
+        out.println("STARTING XI ANDA");
+        out.printf("Formasi %s | 11/11 pemain berbeda | Dipilih manual%n", formationName(formation));
+        out.println("=".repeat(72));
+        String row = "%-10s %-6s %-8s %-30s %12s%n";
+        out.printf(row, "Lini", "Posisi", "ID", "Pemain", "Role Score");
+        out.println("-".repeat(72));
+        String previousLine = "";
+        List<String> displaySlots = formation.slots().contains("CAM")
+                ? List.of("GK", "LB", "LCB", "RCB", "RB", "DM1", "DM2", "CAM", "LW", "RW", "ST")
+                : formation.slots();
+        for (String slot : displaySlots) {
             Player player = startingXI.get(slot).orElseThrow();
             OptionalDouble score = selectedRoleScores.getOrDefault(slot, OptionalDouble.empty());
             String scoreText = score.isPresent()
                     ? String.format(Locale.ROOT, "%.1f", score.getAsDouble())
-                    : "unavailable";
-            out.printf("%s -> #%d %s (%s), RS %s%n",
-                    slot, player.id(), player.name(), candidatePositionLabel(player), scoreText);
+                    : "N/A";
+            String line = switch (slot) {
+                case "GK" -> "Kiper";
+                case "LB", "LCB", "RCB", "RB" -> "Belakang";
+                case "DM", "DM1", "DM2", "LCM", "RCM", "CAM" -> "Tengah";
+                default -> "Depan";
+            };
+            if (!line.equals(previousLine) && !previousLine.isEmpty()) {
+                out.println();
+            }
+            out.printf(row, line.equals(previousLine) ? "" : line, slot,
+                    "#" + player.id(), fitColumn(player.name(), 30), scoreText);
+            previousLine = line;
         }
+        out.println("-".repeat(72));
+        out.println("Role Score: estimasi kecocokan pemain untuk posisi yang dipilih.");
+        out.println("N/A: data tidak cukup untuk menghitung skor; bukan berarti nol.");
 
         out.println();
-        out.println("Estimated compatibility graph (provisional; not observed chemistry or passing data).");
+        out.println("KONEKSI ANTARPOSISI - BFS");
+        out.println("-".repeat(72));
         Map<String, OptionalDouble> graphScores = new HashMap<>();
         for (String slot : formation.slots()) {
             graphScores.put(slot, selectedRoleScores.getOrDefault(slot, OptionalDouble.empty()));
@@ -570,7 +593,7 @@ public final class Main {
         int striker = formation.slots().indexOf("ST");
         List<Integer> reachableVertices = graph.bfs(goalkeeper);
         Set<Integer> reachable = new HashSet<>(reachableVertices);
-        out.println("Reachable from GK: " + formatSlots(formation, startingXI, reachableVertices, ", "));
+        out.printf("Terjangkau dari kiper : %d/11 posisi, termasuk GK%n", reachable.size());
 
         List<String> unreachableSlots = new ArrayList<>();
         for (int index = 0; index < formation.slots().size(); index++) {
@@ -578,26 +601,42 @@ public final class Main {
                 unreachableSlots.add(formatSlot(formation, startingXI, index));
             }
         }
-        out.println("Unreachable from GK: "
-                + (unreachableSlots.isEmpty() ? "none" : String.join(", ", unreachableSlots)));
+        if (unreachableSlots.isEmpty()) {
+            out.println("Tidak terjangkau     : Tidak ada");
+            out.println("Seluruh posisi terhubung ke kiper dalam model estimasi ini.");
+        } else {
+            out.println("Tidak terjangkau:");
+            for (String slot : unreachableSlots) {
+                out.println("- " + slot);
+            }
+            out.println("Koneksi dapat terputus karena skor N/A atau estimasi di bawah ambang 40.");
+        }
 
+        out.println();
+        out.println("RUTE BIAYA MINIMUM - DIJKSTRA");
+        out.println("-".repeat(72));
         Optional<TacticalGraph.PathResult> route = graph.shortestPath(goalkeeper, striker);
         if (route.isEmpty()) {
-            out.println("No route from GK to ST in this estimated compatibility model.");
+            out.println("Rute GK -> ST tidak ditemukan dalam model estimasi ini.");
         } else {
-            out.printf(Locale.ROOT, "Minimum-cost route GK -> ST: %s (cost %.1f).%n",
-                    formatSlots(formation, startingXI, route.orElseThrow().vertices(), " -> "),
-                    route.orElseThrow().cost());
+            TacticalGraph.PathResult path = route.orElseThrow();
+            List<String> slots = new ArrayList<>();
+            for (int vertex : path.vertices()) {
+                slots.add(formation.slots().get(vertex));
+            }
+            out.println(String.join(" -> ", slots));
+            out.println();
+            int step = 1;
+            for (int vertex : path.vertices()) {
+                String slot = formation.slots().get(vertex);
+                out.printf("%d. %-4s %s%n", step++, slot, startingXI.get(slot).orElseThrow().name());
+            }
+            out.printf(Locale.ROOT, "%nTotal biaya model: %.1f%n", path.cost());
+            out.println("Biaya = jumlah (100 - estimasi kompatibilitas) sepanjang rute.");
+            out.println("Dijkstra memilih rute dengan total biaya paling rendah.");
         }
-    }
-
-    private static String formatSlots(
-            Formation formation, StartingXI startingXI, List<Integer> vertices, String separator) {
-        List<String> names = new ArrayList<>();
-        for (int vertex : vertices) {
-            names.add(formatSlot(formation, startingXI, vertex));
-        }
-        return String.join(separator, names);
+        out.println();
+        out.println("Catatan: simulasi koneksi, bukan prediksi alur umpan atau chemistry nyata.");
     }
 
     private static String formatSlot(Formation formation, StartingXI startingXI, int index) {
