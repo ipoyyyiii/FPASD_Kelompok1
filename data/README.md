@@ -1,25 +1,25 @@
 # Data Pemain Manchester United 2026/27
 
-`man-utd-pl-catalogue-2026-27-2026-12-02.csv` adalah subset baris dengan `team=Man Utd` dari file `players.csv` PL Catalogue. File berisi 34 baris dan mempertahankan seluruh 159 kolom sumber; nilai kosong tetap kosong.
+`man-utd-pl-catalogue-2026-27-2026-12-12.csv` adalah subset baris dengan `team=Man Utd` dari file `players.csv` PL Catalogue. File berisi 34 baris dan mempertahankan seluruh 159 kolom sumber; nilai kosong tetap kosong.
 
 | Keterangan | Nilai |
 |---|---|
 | Sumber kompilasi | [pl-catalogue](https://github.com/oladeeayo/pl-catalogue) |
-| Commit sumber | [`44e4ef4a61f9528d5c0a36c799506d5c0db5b5f1`](https://github.com/oladeeayo/pl-catalogue/tree/44e4ef4a61f9528d5c0a36c799506d5c0db5b5f1/data/2026-27) |
-| File sumber | [`players.csv`](https://raw.githubusercontent.com/oladeeayo/pl-catalogue/44e4ef4a61f9528d5c0a36c799506d5c0db5b5f1/data/2026-27/players.csv) |
-| Manifest sumber | [`manifest.json`](https://raw.githubusercontent.com/oladeeayo/pl-catalogue/44e4ef4a61f9528d5c0a36c799506d5c0db5b5f1/data/2026-27/manifest.json) |
-| Musim / cakupan manifest | 2026/27, GW1–13 |
-| Waktu ekspor pada manifest | 2026-12-02T07:35:38 |
-| SHA-256 file sumber | `a1515aca2d4fb9bfeafdbccba141631b731c0ee768cef93cb90341998ea5afc8` |
-| SHA-256 subset | `8f901fb247acecbcb8fed2352b73ce46cc1115fbadbc1d969efcdda23bf56c3b` |
+| Commit sumber | [`7427e6b18b800db8bca75b1ba0e2c3d2241f357e`](https://github.com/oladeeayo/pl-catalogue/tree/7427e6b18b800db8bca75b1ba0e2c3d2241f357e/data/2026-27) |
+| File sumber | [`players.csv`](https://raw.githubusercontent.com/oladeeayo/pl-catalogue/7427e6b18b800db8bca75b1ba0e2c3d2241f357e/data/2026-27/players.csv) |
+| Manifest sumber | [`manifest.json`](https://raw.githubusercontent.com/oladeeayo/pl-catalogue/7427e6b18b800db8bca75b1ba0e2c3d2241f357e/data/2026-27/manifest.json) |
+| Musim / cakupan manifest | 2026/27, GW1–14 |
+| Waktu ekspor pada manifest | 2026-12-12T03:00:46 |
+| SHA-256 file sumber | `4427f1783183fc8d06edd458cdc6dd4f468f30d489b091d148813ddbbb78e315` |
+| SHA-256 subset | `935e437313b551cbf1bf8b1d16e20048f20c0fbe8fb0784f4fee8eb25c89fe94` |
 
-File sumber diperiksa pada 3 Desember 2026 dan subset ditempatkan di folder proyek pada 4 Desember 2026. Waktu ekspor manifest bukan bukti kapan setiap penyedia mengamati atau memperbarui statistik, dan bukan snapshot 29 November yang diusulkan di PPT. Data merupakan kompilasi multi-sumber, bukan ekspor resmi Premier League.
+File sumber diperiksa pada 3 Desember 2026 dan subset pertama ditempatkan di folder proyek pada 4 Desember 2026; snapshot diperbarui ke refresh 12 Desember 2026 pada 15 Desember 2026. Waktu ekspor manifest bukan bukti kapan setiap penyedia mengamati atau memperbarui statistik, dan bukan snapshot 29 November yang diusulkan di PPT. Data merupakan kompilasi multi-sumber, bukan ekspor resmi Premier League. FPL live pada 15 Desember sudah mencakup GW15, sedangkan refresh katalog ini mencakup GW1–14.
 
 ## Skuad aktif dan posisi
 
-Pengecekan 5 Desember 2026: 34 ID snapshot cocok dengan 34 entri MU pada [FPL](https://fantasy.premierleague.com/api/bootstrap-static/), tetapi berbeda dari [daftar Men's Team MU](https://www.manutd.com/en/teams/mens-team) yang menampilkan 32 profil, termasuk pemain pinjaman. Ada 30 nama yang cocok. Di situs klub saja: Dermot Mee dan André Onana (ditandai dipinjamkan). Di CSV saja: Bendito Mantato, Chido Obi, Toby Collyer, dan Tyler Fredricson. Perbandingan ini memakai daftar situs saat diperiksa, bukan arsip daftar resmi per 2 Desember.
+Pengecekan 15 Desember 2026: 34 ID snapshot masih cocok dengan pemain MU di [FPL](https://fantasy.premierleague.com/api/bootstrap-static/), tetapi FPL kini punya satu tambahan, Daniel Armer (`683`, 0 menit). [Daftar Men's Team MU](https://www.manutd.com/en/teams/mens-team) tetap menampilkan 32 profil, termasuk pemain pinjaman. Di situs klub saja: Dermot Mee dan André Onana (ditandai dipinjamkan). Di CSV saja: Bendito Mantato, Chido Obi, Toby Collyer, dan Tyler Fredricson. Perbandingan ini memakai daftar situs saat diperiksa, bukan arsip daftar resmi per 12 Desember.
 
-Aplikasi memakai [`man-utd-pl-catalogue-2026-27-2026-12-02.roster.csv`](man-utd-pl-catalogue-2026-27-2026-12-02.roster.csv) untuk menentukan keanggotaan dan posisi saat menjalankan CSV statistik di atas. Daftar aktif berisi **30 profil tim utama** per 5 Desember 2026, setelah mengeluarkan Bayındır dan Onana yang ditandai dipinjamkan. Empat nama yang hanya ada di snapshot tidak masuk daftar aktif; ketidakhadiran dari daftar tim utama tidak dengan sendirinya membuktikan mereka sudah meninggalkan klub.
+Aplikasi memakai [`man-utd-pl-catalogue-2026-27-2026-12-12.roster.csv`](man-utd-pl-catalogue-2026-27-2026-12-12.roster.csv) untuk menentukan keanggotaan dan posisi saat menjalankan CSV statistik di atas. Daftar aktif berisi **30 profil tim utama** per 5 Desember 2026, diperiksa ulang 15 Desember 2026 tanpa perubahan, setelah mengeluarkan Bayındır dan Onana yang ditandai dipinjamkan. Empat nama yang hanya ada di snapshot tidak masuk daftar aktif; ketidakhadiran dari daftar tim utama tidak dengan sendirinya membuktikan mereka sudah meninggalkan klub.
 
 Sebanyak 29 profil dicocokkan ke `catalogue_id`. Dermot Mee ada di daftar klub, tetapi tidak punya baris statistik di snapshot. `900045` adalah ID lokal aplikasi untuk profilnya; menit dan metrik tampil tidak tersedia, sehingga dia tidak masuk kandidat XI yang mensyaratkan menit.
 
@@ -39,7 +39,7 @@ PL Catalogue menyatakan penggunaan nonkomersial dengan atribusi, tetapi hak peny
 Jalankan dengan:
 
 ```bash
-java -cp build Main --catalogue data/man-utd-pl-catalogue-2026-27-2026-12-02.csv
+java -cp build Main --catalogue data/man-utd-pl-catalogue-2026-27-2026-12-12.csv
 ```
 
 Metrik dan bobot Role Score bersifat usulan, bukan rating resmi. Label opsional dari `position_tm` hanya diperiksa secara manual saat file katalog lain dibuka tanpa daftar skuad pendamping. Estimasi Graph bukan chemistry atau data umpan yang terukur.

@@ -21,7 +21,7 @@ fi
 
 if [[ $# -eq 0 ]]; then
   exec java ${java_opts[@]+"${java_opts[@]}"} -cp build Main \
-    --catalogue data/man-utd-pl-catalogue-2026-27-2026-12-02.csv
+    --catalogue data/man-utd-pl-catalogue-2026-27-2026-12-12.csv
 fi
 
 exec java ${java_opts[@]+"${java_opts[@]}"} -cp build Main "$@"

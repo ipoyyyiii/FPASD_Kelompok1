@@ -24,7 +24,7 @@ rem If boxes or bars still look broken, run "set RDTL_ASCII=1" first for plain A
 if defined RDTL_ASCII set "JAVA_OPTS=%JAVA_OPTS% -Drdtl.ascii=true"
 
 if "%~1"=="" (
-  java %JAVA_OPTS% -cp build Main --catalogue data\man-utd-pl-catalogue-2026-27-2026-12-02.csv
+  java %JAVA_OPTS% -cp build Main --catalogue data\man-utd-pl-catalogue-2026-27-2026-12-12.csv
 ) else (
   java %JAVA_OPTS% -cp build Main %*
 )

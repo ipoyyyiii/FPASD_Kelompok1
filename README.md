@@ -48,7 +48,7 @@ Jika metrik yang diperlukan tidak tersedia, aplikasi menampilkan **RS unavailabl
 | [Fantasy Premier League](https://fantasy.premierleague.com/) | Referensi data pemain dan statistik FPL. |
 | [PL Catalogue — 2026/27](https://github.com/oladeeayo/pl-catalogue/tree/main/data/2026-27) | Kandidat CSV multi-sumber yang dapat dibaca melalui adapter lokal. |
 
-File statistik lokal berisi 34 entri Manchester United dari snapshot PL Catalogue. Aplikasi membacanya bersama daftar pendamping berisi 30 profil skuad aktif per 5 Desember 2026, berikut posisi yang bisa diisi. Rincian sumber dan tanggal tercantum di [`data/README.md`](data/README.md). PL Catalogue menyatakan penggunaan nonkomersial dengan atribusi, tetapi hak penyedia data asal tetap berlaku; izin penggunaan dan distribusi untuk proyek ini masih perlu diverifikasi sebelum data dibagikan.
+File statistik lokal berisi 34 entri Manchester United dari refresh PL Catalogue 12 Desember 2026 (GW1–14). Aplikasi membacanya bersama daftar pendamping berisi 30 profil skuad aktif per 5 Desember 2026 (diperiksa ulang 15 Desember 2026), berikut posisi yang bisa diisi. Rincian sumber dan tanggal tercantum di [`data/README.md`](data/README.md). PL Catalogue menyatakan penggunaan nonkomersial dengan atribusi, tetapi hak penyedia data asal tetap berlaku; izin penggunaan dan distribusi untuk proyek ini masih perlu diverifikasi sebelum data dibagikan.
 
 ## Teknologi
 
@@ -91,7 +91,7 @@ run.bat --catalogue path\ke\players.csv
 ```bash
 mkdir -p build
 javac -d build src/*.java
-java -cp build Main --catalogue data/man-utd-pl-catalogue-2026-27-2026-12-02.csv
+java -cp build Main --catalogue data/man-utd-pl-catalogue-2026-27-2026-12-12.csv
 ```
 
 Pastikan JDK tersedia (`java -version` dan `javac -version`). Aplikasi tidak memverifikasi asal, musim, tanggal pengambilan, atau izin penggunaan file secara otomatis. Tidak semua metrik yang dibutuhkan Role Score tersedia melalui adapter katalog.
