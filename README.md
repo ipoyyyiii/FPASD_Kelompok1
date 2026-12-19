@@ -11,7 +11,7 @@ Pengguna memilih pemain secara manual. Aplikasi tidak memprediksi hasil pertandi
 | Arrivo Arsa Mevano | 5026231072 |
 | Widy Pajud Paulang | 5026251044 |
 | Zaki Rizal Ramadhan | 5026231070 |
-| Alfan Ghofari P F | 5026231028 |
+| Alfan Ghofari P F | 5026231208 |
 
 ## Status Proyek
 
